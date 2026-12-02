@@ -27,13 +27,16 @@ code and when refactoring; do not "fix" working code solely to satisfy them.
 ## Testing & CI
 
 - `tests/lint-php.sh` runs `php -l` over `php/*.php`; `tests/lint-js.sh` runs
-  `node --check` over `js/*.js`. `tests/run.sh` runs both and exits non-zero on
-  any failure. Each script skips gracefully if its tool is missing, so they are
-  safe to run locally.
+  `node --check` over `js/*.js`; `tests/upload-smoke.sh` runs
+  `tests/upload-smoke.php`, a functional smoke test of `php/createJsonPost.php`
+  (valid upload, fresh store, invalid/oversized image, bad session, bad
+  location, and the `post_max_size` discard path). `tests/run.sh` runs all
+  three and exits non-zero on any failure. Each script skips gracefully if its
+  tool is missing, so they are safe to run locally.
 - CI runs on every push/PR to `main` via `.github/workflows/ci.yml` on a
   GitHub-hosted `ubuntu-latest` runner (no manual runner configuration needed):
   it installs PHP + Node and executes `bash tests/run.sh`.
-- Scope is currently syntax/compilation only (no unit tests). When changing
+- Scope is syntax/compilation plus the one upload smoke test. When changing
   behavior, extend `tests/` rather than relying on manual reasoning alone.
 
 ## Security posture (context for reviews)

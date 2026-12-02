@@ -18,8 +18,52 @@ register_shutdown_function('shutdown');
 // if yes then set no and proceed
 // if not wait
 
+// PHP discards the entire POST body when post_max_size is exceeded, so the
+// field check below never sees the image. Answer instead of returning an
+// empty 200 that the client can only report as a generic failure.
+if (empty($_POST) && !empty($_SERVER["CONTENT_LENGTH"])) {
+    echo "tooBig";
+    exit;
+}
+
 if(isset($_POST["image"]) and isset($_POST["lat"]) and isset($_POST["long"]) and isset($_POST["session"])) {
     
+    // Validate the upload before touching the lock. An oversized or
+    // undecodable payload must fail fast instead of stalling every writer
+    // behind status.txt and leaving a junk .png behind.
+    $img = $_POST["image"];
+
+    // ~12 MB of image data, base64-inflated. The canvas is a 1080x1080 PNG,
+    // so this leaves ample headroom while still refusing disk-fill uploads.
+    if (strlen($img) > 16000000) {
+        echo "tooBig";
+        exit;
+    }
+
+    $img = str_replace('data:image/png;base64,', '', $img);
+    $img = str_replace(' ', '+', $img);
+
+    $fileData = base64_decode($img, true);
+
+    if ($fileData === false || $fileData === "") {
+        echo "badImage";
+        exit;
+    }
+
+    $imageInfo = @getimagesizefromstring($fileData);
+
+    // Require a real PNG and cap the dimensions so a decompression bomb
+    // cannot exhaust memory when the thumbnail is generated.
+    if ($imageInfo === false || $imageInfo[2] !== IMAGETYPE_PNG || $imageInfo[0] > 2160 || $imageInfo[1] > 2160) {
+        echo "badImage";
+        exit;
+    }
+
+    if (!is_numeric($_POST["lat"]) || !is_numeric($_POST["long"])) {
+        echo "badRequest";
+        exit;
+    }
+
     $statusFile = "status.txt";
     
     $dataStatus = file_get_contents($statusFile);
@@ -39,6 +83,8 @@ if(isset($_POST["image"]) and isset($_POST["lat"]) and isset($_POST["long"]) and
     
     try {
     
+    $response = "badSession";
+
     $session = $_POST["session"];
     
     $sessions = json_decode(file_get_contents("sessions.json"));
@@ -47,6 +93,9 @@ if(isset($_POST["image"]) and isset($_POST["lat"]) and isset($_POST["long"]) and
     
     $validSession = false;
     
+    $uID = null;
+    $userIDgood = null;
+
     for ($r=0; $r < count($sessions); $r++) {
         if ($sessionHash == $sessions[$r]->key && (time() - intval($sessions[$r]->time)) < 7776000) {
             $uID = $sessions[$r]->userId;
@@ -68,7 +117,7 @@ if(isset($_POST["image"]) and isset($_POST["lat"]) and isset($_POST["long"]) and
         }
     }
     
-    if ($userIDgood == null or $uID == null) {
+    if ($userIDgood === null or $uID === null) {
         $validSession = false;
     }
     
@@ -87,40 +136,35 @@ if(isset($_POST["image"]) and isset($_POST["lat"]) and isset($_POST["long"]) and
     if ($validSession) {
     
        // file name
-       $img = $_POST['image'];
        $latPost = $_POST['lat'];
        $longPost = $_POST['long'];
-       
-       $img = str_replace('data:image/png;base64,', '', $img);
-       $img = str_replace(' ', '+', $img);
-       $fileData = base64_decode($img);
-       //saving
        
        $jsonData = file_get_contents("../posts/posts.json");
     
        $jsonArray = json_decode($jsonData);
        
-       $id = $jsonArray[count($jsonArray)-1]->id + 1;
-       //$id = count($jsonArray);
+       $posts = is_array($jsonArray) ? $jsonArray : array();
        
+       $id = 1;
+       
+       if (count($posts) > 0) {
+           $id = $posts[count($posts)-1]->id + 1;
+       }
+
        $filename = 'post' .$id .'.png';
-       
-       //while (strpos($jsonData, $filename) != false) {
-       //   $filename = preg_replace('/^' . preg_quote("post", '/') . '/', 'post0', $filename);
-       //}
        
        //Add function to use binary search for post Id and image file name
        
        $location = '../posts/'.$filename;
        
-       file_put_contents($location, $fileData);
+       if (file_put_contents($location, $fileData) !== strlen($fileData)) {
+           throw new RuntimeException("could not write " . $location);
+       }
+
+       // The thumbnail is generated after the lock is released (below): GD
+       // re-encoding is the slowest part of an upload and must not block
+       // every other writer.
        
-        $image = imagecreatefrompng("../posts/post$id.png");
-        
-        imagejpeg($image, "../posts/smallPost$id.jpg", 15);
-        
-        imagedestroy($image);   
-           
     //   chmod($location, 0640);
        
        $filenameJson = "../posts/posts.json";
@@ -133,41 +177,34 @@ if(isset($_POST["image"]) and isset($_POST["lat"]) and isset($_POST["long"]) and
         //     $likes = 365;
         // }
     
-        if (file_exists($filenameJson)) {
-           $posts = $jsonArray;
-            $newPost = Array (
-                "id" => $id,
-                "image" => $filename,
-                "lat" => $latPost,
-                "long" => $longPost,
-                "time" => $time,
-                "likes" => $likes,
-                "user" => $uID,
-                "visibility" => $postVis,
-            );
-            array_push($posts, $newPost);
-        } else {
-            $posts = Array (
-                "0" => Array (
-                    "id" => 0,
-                    "image" => $filename,
-                    "lat" => $latPost,
-                    "long" => $longPost,
-                    "time" => $time,
-                    "likes" => $likes,
-                    "user" => $uID,
-                    "visibility" => $postVis,
-                )
-            );
-        }
+        $newPost = Array (
+            "id" => $id,
+            "image" => $filename,
+            "lat" => $latPost,
+            "long" => $longPost,
+            "time" => $time,
+            "likes" => $likes,
+            "user" => $uID,
+            "visibility" => $postVis,
+        );
+
+        array_push($posts, $newPost);
     
         // encode array to json
         $json = json_encode($posts);
-        file_put_contents($filenameJson, $json); //generate json file
+
+        if ($json === false || file_put_contents($filenameJson, $json) === false) {
+            @unlink($location);
+            throw new RuntimeException("could not write " . $filenameJson);
+        }
         
         $users[$userIDgood]->postCount++;
        
-        file_put_contents("users.json", json_encode($users)); //generate json file
+        if (file_put_contents("users.json", json_encode($users)) === false) {
+            // The post itself is saved; a failed counter update must not
+            // report the whole upload as failed.
+            error_log("createJsonPost: could not update users.json postCount");
+        }
        
        $response = 1;
     
@@ -186,6 +223,20 @@ if(isset($_POST["image"]) and isset($_POST["lat"]) and isset($_POST["long"]) and
            fastcgi_finish_request();
        }
        
+       // The feed only uses smallPost<id>.jpg as a background placeholder, so
+       // a briefly missing thumbnail is harmless. GD is optional here: if it
+       // is not installed the full PNG still serves the post.
+       try {
+           if (function_exists('imagecreatefromstring')) {
+               $image = @imagecreatefromstring($fileData);
+               if ($image !== false) {
+                   imagejpeg($image, "../posts/smallPost$id.jpg", 15);
+                   imagedestroy($image);
+               }
+           }
+       } catch (Throwable $e) {
+       }
+
        try {
            sendMessage("Epic! " . $users[$userIDgood]->user . " just made a post! Its the " . ordinal($users[$userIDgood]->postCount) . " post that they've made");
        } catch (Throwable $e) {
@@ -201,12 +252,19 @@ if(isset($_POST["image"]) and isset($_POST["lat"]) and isset($_POST["long"]) and
    
         
     } catch (Throwable $e) {
-       //echo 'And my error is: ' . $e->getMessage();
+       // Never fail silently: an empty 200 is indistinguishable from a hang
+       // on the client, and hides disk-full / GD / write errors completely.
+       error_log("createJsonPost: " . $e->getMessage());
        file_put_contents($statusFile, "CLOSED");
        $weOpened = false;
+       echo "uploadError";
     }
    
    exit;
+} else {
+   // The client always sends image/lat/long/session; a direct caller that
+   // does not gets a real answer instead of an empty 200.
+   echo "badRequest";
 }
 
 function binarySearch(Array $arr, $x)

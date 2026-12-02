@@ -394,7 +394,21 @@ function agreeToGuidelines() {
     goingToPost = false;
 }
 
+function uploadFailed(message) {
+    document.getElementById("loadingOverlay").style.display = "none";
+    document.getElementById("takingText").style.display = "none";
+    document.getElementById("upload").style.display = "inline-block";
+    uploadRequest = "unset";
+    alert(message);
+}
+
 function finishUpload() {
+    // camLat/camLong are set when the photo is taken, but geolocation can
+    // still be resolving at that point. Fall back to the latest fix so the
+    // request is never sent without a location (the server rejects that).
+    if (camLat === undefined || camLat === null) camLat = lat;
+    if (camLong === undefined || camLong === null) camLong = long;
+
     var formData = new FormData();
                 formData.append("image", imageDataUrl);
                 if (camLat !== undefined && camLat !== null) formData.append("lat", camLat);
@@ -407,19 +421,61 @@ function finishUpload() {
                 
                 if (uploadRequest !== "unset") {
                     uploadRequest.abort();
-                    //uploadRequest = "unset";
+                    uploadRequest = "unset";
                 }
         
+                document.getElementById("loadingOverlay").style.display = "block";
+
                 uploadRequest = new XMLHttpRequest();
         
                 // Set POST method and ajax file path
                 uploadRequest.open("POST", "./php/createJsonPost.php?_='" + Date.now(), true);
         
+                // A multi-megabyte photo over a mobile connection can take a
+                // while; bound the request so a dead connection cannot spin
+                // the loader forever.
+                uploadRequest.timeout = 120000;
+
+                uploadRequest.upload.onprogress = function(e) {
+                    if (e.lengthComputable) {
+                        var percent = Math.round((e.loaded / e.total) * 100);
+                        document.getElementById("takingTextWords").innerHTML = "Uploading... " + percent + "%";
+                        document.getElementById("takingText").style.display = "block";
+                    }
+                };
+
+                uploadRequest.ontimeout = function() {
+                    uploadFailed("Uh oh, the upload timed out. Please check your connection and try again.");
+                };
+
+                uploadRequest.onerror = function() {
+                    uploadFailed("Uh oh, the upload couldn't reach the server. Please check your connection and try again.");
+                };
+
+                uploadRequest.onabort = function() {
+                    document.getElementById("loadingOverlay").style.display = "none";
+                    document.getElementById("takingText").style.display = "none";
+                    if (uploadRequest !== "unset") uploadRequest = "unset";
+                };
+
                 // call on request changes state
                 uploadRequest.onreadystatechange = function() {
-                    if (this.readyState == 4 && this.status == 200) {
+                    if (this.readyState == 4) {
+                        document.getElementById("takingText").style.display = "none";
+
+                        // status 0 means the request never completed. onerror /
+                        // ontimeout / onabort report those, so returning here
+                        // avoids a second alert for the same failure.
+                        if (this.status === 0) return;
+
+                        if (this.status != 200) {
+                            uploadFailed("Uh oh, the server couldn't accept the post. Please try again.");
+                            return;
+                        }
         
                         var response = this.responseText;
+                        uploadRequest = "unset";
+
                         if (response == 1) {
                             document.getElementById("loadingOverlay").style.display = "none";
                             
@@ -437,12 +493,22 @@ function finishUpload() {
                            //console.log("Like Failed");
                             alert("Uh oh! You need to confirm your email before you can upload posts");
                             document.getElementById("loadingOverlay").style.display = "none";
+                        } else if (response == "tooBig") {
+                            alert("Uh oh! That picture is too big to upload. Please try taking it again.");
+                            document.getElementById("loadingOverlay").style.display = "none";
+                        } else if (response == "badImage") {
+                            alert("Uh oh! That picture couldn't be read. Please try taking it again.");
+                            document.getElementById("loadingOverlay").style.display = "none";
+                        } else if (response == "badSession") {
+                            alert("Uh oh! It looks like your session expired. Please log in again.");
+                            document.getElementById("loadingOverlay").style.display = "none";
+                        } else if (response == "badRequest") {
+                            alert("Uh oh! We couldn't find where you took this picture. Please allow location access and try again.");
+                            document.getElementById("loadingOverlay").style.display = "none";
                         } else {
                             alert("Uh oh, the post couldn't be uploaded");
                             document.getElementById("loadingOverlay").style.display = "none";
                         }
-                        
-                        uploadRequest = "unset";
                     }
                 };
         
@@ -463,11 +529,12 @@ function uploadFile() {
             alert("Oh no! We can't find where you took this picture, please allow us to access your location, reload the page, and try again");
             navigator.geolocation.getCurrentPosition(success);
             document.getElementById("loadingOverlay").style.display = "none";
-        } else if (imageDataUrl !== null) {
+        } else if (imageDataUrl !== undefined && imageDataUrl !== null) {
             //console.log("picture data is here!");
             
             if (!agreedToGuidlines) {
                 alert("Please agree to our guidlines to complete your post");
+                document.getElementById("loadingOverlay").style.display = "none";
                 showGuidelines();
                 goingToPost = true;
             } else {
@@ -646,7 +713,8 @@ function captureClick() {
     document.getElementById("loadingOverlay").style.display = "none";
     document.getElementById("takingText").style.display = "none";
     
-      image = canvas.toDataURL("image/png").replace("image/png", "image/octet-stream");
+    // imageDataUrl (below) is what gets uploaded; the PNG data URL that used
+    // to be built here was never sent, so it was a wasted full-canvas encode.
     //   var link = document.getElementById('downloadLink');
     //   link.setAttribute('download', 'myGeoCamPost.png');
     //   link.setAttribute('target', '_blank');
@@ -774,6 +842,7 @@ function getCookie(cname) {
 }
 
 function timerClick(waitTime) {
+    document.getElementById("takingTextWords").innerHTML = "Taking Photo...";
     setTimeout(function() { captureClick();}, waitTime*1000);
     document.getElementById("takeButtons").style.display = "none";
     document.getElementById("loadingOverlay").style.display = "block";
