@@ -396,7 +396,6 @@ function agreeToGuidelines() {
 
 function uploadFailed(message) {
     document.getElementById("loadingOverlay").style.display = "none";
-    document.getElementById("takingText").style.display = "none";
     document.getElementById("upload").style.display = "inline-block";
     uploadRequest = "unset";
     alert(message);
@@ -435,15 +434,7 @@ function finishUpload() {
                 // while; bound the request so a dead connection cannot spin
                 // the loader forever.
                 uploadRequest.timeout = 120000;
-
-                uploadRequest.upload.onprogress = function(e) {
-                    if (e.lengthComputable) {
-                        var percent = Math.round((e.loaded / e.total) * 100);
-                        document.getElementById("takingTextWords").innerHTML = "Uploading... " + percent + "%";
-                        document.getElementById("takingText").style.display = "block";
-                    }
-                };
-
+        
                 uploadRequest.ontimeout = function() {
                     uploadFailed("Uh oh, the upload timed out. Please check your connection and try again.");
                 };
@@ -454,22 +445,20 @@ function finishUpload() {
 
                 uploadRequest.onabort = function() {
                     document.getElementById("loadingOverlay").style.display = "none";
-                    document.getElementById("takingText").style.display = "none";
                     if (uploadRequest !== "unset") uploadRequest = "unset";
                 };
 
                 // call on request changes state
                 uploadRequest.onreadystatechange = function() {
                     if (this.readyState == 4) {
-                        document.getElementById("takingText").style.display = "none";
-
+        
                         // status 0 means the request never completed. onerror /
                         // ontimeout / onabort report those, so returning here
                         // avoids a second alert for the same failure.
                         if (this.status === 0) return;
-
+        
                         if (this.status != 200) {
-                            uploadFailed("Uh oh, the server couldn't accept the post. Please try again.");
+                            uploadFailed("Uh oh, the server couldn't accept the post (HTTP " + this.status + "). Please try again.");
                             return;
                         }
         
@@ -845,7 +834,6 @@ function getCookie(cname) {
 }
 
 function timerClick(waitTime) {
-    document.getElementById("takingTextWords").innerHTML = "Taking Photo...";
     setTimeout(function() { captureClick();}, waitTime*1000);
     document.getElementById("takeButtons").style.display = "none";
     document.getElementById("loadingOverlay").style.display = "block";
