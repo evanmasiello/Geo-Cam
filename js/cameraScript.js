@@ -505,6 +505,9 @@ function finishUpload() {
                         } else if (response == "badRequest") {
                             alert("Uh oh! We couldn't find where you took this picture. Please allow location access and try again.");
                             document.getElementById("loadingOverlay").style.display = "none";
+                        } else if (response == "uploadError") {
+                            alert("Uh oh! The server couldn't save your post. Please try again in a moment.");
+                            document.getElementById("loadingOverlay").style.display = "none";
                         } else {
                             alert("Uh oh, the post couldn't be uploaded");
                             document.getElementById("loadingOverlay").style.display = "none";
