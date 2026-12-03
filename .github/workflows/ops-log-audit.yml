@@ -1,0 +1,37 @@
+name: "Ops: count sensitive log lines"
+
+# One-shot, count-only audit of php/error_log. Prints NO log content, only how
+# many lines match each sensitive pattern. Deleted by the follow-up commit.
+
+on:
+  push:
+    branches:
+      - kilo/neat-rocket-epu
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Count sensitive patterns
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR || vars.FTP_REMOTE_DIR }}
+        run: |
+          set -uo pipefail
+          [ -n "${REMOTE_DIR:-}" ] || REMOTE_DIR=/
+          LFTP_OPTS="set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set net:timeout 30; set net:max-retries 2"
+          get_cat() {
+            timeout 300 lftp -u "$FTP_USERNAME" --env-password \
+              -e "$LFTP_OPTS; cat '${REMOTE_DIR}$1'; bye" "ftp://$FTP_SERVER" 2>/dev/null || true
+          }
+          log=$(get_cat 'php/error_log')
+          echo "total lines: $(printf '%s' "$log" | wc -l)"
+          for pat in 'old password input is' 'old password is' 'userName =' 'maill ID' 'user ID' 'in 1' 'in 5'; do
+            n=$(printf '%s' "$log" | grep -cF "$pat" || true)
+            echo "matches [$pat]: $n"
+          done
