@@ -401,6 +401,18 @@ function uploadFailed(message) {
     alert(message);
 }
 
+function dataUrlToBlob(dataUrl) {
+    var parts = dataUrl.split(",");
+    var mimeMatch = /data:([^;]+)/.exec(parts[0]);
+    var mime = mimeMatch ? mimeMatch[1] : "image/png";
+    var binary = atob(parts[1]);
+    var bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return new Blob([bytes], {type: mime});
+}
+
 function finishUpload() {
     // camLat/camLong are set when the photo is taken, but geolocation can
     // still be resolving at that point. Fall back to the latest fix so the
@@ -408,8 +420,16 @@ function finishUpload() {
     if (camLat === undefined || camLat === null) camLat = lat;
     if (camLong === undefined || camLong === null) camLong = long;
 
+    if (!imageDataUrl || imageDataUrl.indexOf("data:image") !== 0) {
+        uploadFailed("Uh oh! That picture couldn't be read. Please try taking it again.");
+        return;
+    }
+
     var formData = new FormData();
-                formData.append("image", imageDataUrl);
+                // Send the image as a file part. The host's ModSecurity rule
+                // set answers 406 to a high-entropy base64 data URL carried in
+                // a normal POST field, so that shape must not be used.
+                formData.append("image", dataUrlToBlob(imageDataUrl), "post.png");
                 if (camLat !== undefined && camLat !== null) formData.append("lat", camLat);
                 if (camLong !== undefined && camLong !== null) formData.append("long", camLong);
                 formData.append("session", session);
@@ -428,7 +448,7 @@ function finishUpload() {
                 uploadRequest = new XMLHttpRequest();
         
                 // Set POST method and ajax file path
-                uploadRequest.open("POST", "./php/createJsonPost.php?_='" + Date.now(), true);
+                uploadRequest.open("POST", "./php/createJsonPost.php?_=" + Date.now(), true);
         
                 // A multi-megabyte photo over a mobile connection can take a
                 // while; bound the request so a dead connection cannot spin

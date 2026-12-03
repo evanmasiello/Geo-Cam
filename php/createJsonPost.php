@@ -21,33 +21,63 @@ register_shutdown_function('shutdown');
 // PHP discards the entire POST body when post_max_size is exceeded, so the
 // field check below never sees the image. Answer instead of returning an
 // empty 200 that the client can only report as a generic failure.
-if (empty($_POST) && !empty($_SERVER["CONTENT_LENGTH"])) {
+if (empty($_POST) && empty($_FILES) && !empty($_SERVER["CONTENT_LENGTH"])) {
     echo "tooBig";
     exit;
 }
 
-if(isset($_POST["image"]) and isset($_POST["lat"]) and isset($_POST["long"]) and isset($_POST["session"])) {
+$hasFileUpload = isset($_FILES["image"]) && isset($_FILES["image"]["error"]) && $_FILES["image"]["error"] !== UPLOAD_ERR_NO_FILE;
+
+if(($hasFileUpload or isset($_POST["image"])) and isset($_POST["lat"]) and isset($_POST["long"]) and isset($_POST["session"])) {
     
     // Validate the upload before touching the lock. An oversized or
     // undecodable payload must fail fast instead of stalling every writer
     // behind status.txt and leaving a junk .png behind.
-    $img = $_POST["image"];
-
-    // ~12 MB of image data, base64-inflated. The canvas is a 1080x1080 PNG,
-    // so this leaves ample headroom while still refusing disk-fill uploads.
-    if (strlen($img) > 16000000) {
-        echo "tooBig";
-        exit;
-    }
-
-    $img = str_replace('data:image/png;base64,', '', $img);
-    $img = str_replace(' ', '+', $img);
-
-    $fileData = base64_decode($img, true);
-
-    if ($fileData === false || $fileData === "") {
-        echo "badImage";
-        exit;
+    if ($hasFileUpload) {
+        // The browser sends the image as a file part. The host's ModSecurity
+        // rule set answers 406 to a high-entropy base64 data URL carried in a
+        // normal POST field, so that shape must not be used.
+        if ($_FILES["image"]["error"] === UPLOAD_ERR_INI_SIZE || $_FILES["image"]["error"] === UPLOAD_ERR_FORM_SIZE) {
+            echo "tooBig";
+            exit;
+        }
+        
+        if ($_FILES["image"]["error"] !== UPLOAD_ERR_OK) {
+            echo "badImage";
+            exit;
+        }
+        
+        if ($_FILES["image"]["size"] > 16000000) {
+            echo "tooBig";
+            exit;
+        }
+        
+        $fileData = file_get_contents($_FILES["image"]["tmp_name"]);
+        
+        if ($fileData === false || $fileData === "") {
+            echo "badImage";
+            exit;
+        }
+    } else {
+        // Legacy path: base64 data URL in a POST field, kept for older clients.
+        $img = $_POST["image"];
+        
+        // ~12 MB of image data, base64-inflated. The canvas is a 1080x1080
+        // PNG, so this leaves ample headroom while refusing disk-fill uploads.
+        if (strlen($img) > 16000000) {
+            echo "tooBig";
+            exit;
+        }
+        
+        $img = str_replace('data:image/png;base64,', '', $img);
+        $img = str_replace(' ', '+', $img);
+        
+        $fileData = base64_decode($img, true);
+        
+        if ($fileData === false || $fileData === "") {
+            echo "badImage";
+            exit;
+        }
     }
 
     $imageInfo = @getimagesizefromstring($fileData);

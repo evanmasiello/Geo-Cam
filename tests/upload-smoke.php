@@ -26,6 +26,22 @@ if (isset($argv[1]) && strpos($argv[1], '--scenario=') === 0) {
     ];
     $_SERVER['CONTENT_LENGTH'] = '1234';
 
+    if ($scenario === 'file' || $scenario === 'fileerror') {
+        $_POST = [
+            'lat' => '40.1',
+            'long' => '-74.2',
+            'session' => 'test-session-token',
+            'vis' => 'all',
+        ];
+        $_FILES['image'] = [
+            'name' => 'post.png',
+            'type' => 'image/png',
+            'tmp_name' => './upload.png',
+            'error' => $scenario === 'fileerror' ? UPLOAD_ERR_INI_SIZE : UPLOAD_ERR_OK,
+            'size' => filesize('./upload.png'),
+        ];
+    }
+
     if ($scenario === 'badimage') {
         $_POST['image'] = 'data:image/png;base64,' . base64_encode('definitely not a png');
     } elseif ($scenario === 'toobig') {
@@ -55,6 +71,7 @@ function makeSandbox(string $name): string
         }
     }
     copy(__DIR__ . '/../php/createJsonPost.php', $dir . '/php/createJsonPost.php');
+    file_put_contents($dir . '/php/upload.png', base64_decode(VALID_PNG_B64));
     return $dir;
 }
 
@@ -149,6 +166,17 @@ scenario('badrequest', 'badRequest', function (string $dir) use (&$failures): vo
 });
 
 scenario('postmax', 'tooBig', function (string $dir) use (&$failures): void {
+});
+
+scenario('file', '1', function (string $dir) use (&$failures): void {
+    $posts = json_decode((string)file_get_contents($dir . '/posts/posts.json'), true);
+    $last = is_array($posts) ? end($posts) : null;
+    check('file upload appended with next id', is_array($last) && ($last['id'] ?? null) === 11, $failures);
+    check('image file written', file_exists($dir . '/posts/post11.png'), $failures);
+});
+
+scenario('fileerror', 'tooBig', function (string $dir) use (&$failures): void {
+    check('no image written', !file_exists($dir . '/posts/post11.png'), $failures);
 });
 
 if ($failures > 0) {
