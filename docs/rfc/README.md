@@ -13,9 +13,10 @@ the line references inside each document were re-mapped to that commit.
 
 | RFC | Status | Why it still matters |
 |---|---|---|
-| [password-hashing](password-hashing.md) | open | Passwords are still unsalted SHA-256. `password_hash` appears nowhere. Needs a migration path, so it wants deciding before the user table grows. |
+| [password-hashing](password-hashing.md) | implemented 2026-12-03 | New and changed passwords use bcrypt. Legacy SHA-256 hashes still verify and are upgraded at sign-in. An account that never signs in again keeps its legacy hash. |
 | [flag-admin-access](flag-admin-access.md) | open | Any single user can still hide any post, and the guard is bypassable by varying `reason`. Admin access code is still forgeable from the clock. |
-| [image-upload-validation](image-upload-validation.md) | open | Unbounded, unvalidated base64 written to a public directory before any check. |
+| [image-upload-validation](image-upload-validation.md) | partly implemented | Size cap, strict decode, real PNG/JPEG check, and writes only after validation are done. Still open: re-encoding through GD to strip metadata (EXIF can carry GPS) before publishing. |
+| [sqlite-migration](sqlite-migration.md) | proposed | Moving the JSON store to SQLite. Feasibility confirmed on the production host. Phases need approval before any production change. |
 | [server-side-privacy](server-side-privacy.md) | narrow it | `newGetPost.php` now filters correctly; only `getPostsComments.php` is still exposed. Rewrite around that one endpoint. |
 | [user-registration](user-registration.md) | open | First-ever signup against an empty `users.json` still fails. Small, self-contained fix. |
 | [secret-files-webroot](secret-files-webroot.md) | partly mitigated | HTTP access is now denied by rule, but the datastore still lives in the web root. The proposal itself - move it out - is undecided. |
