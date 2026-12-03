@@ -88,7 +88,7 @@ if ($validSession) {
                         }
                     }
                     
-                    if ($postCommArr[$v]->hidden != true) {
+                    if (($postCommArr[$v]->hidden ?? false) != true) {
                         $commentCount++;
                     }
                 }
@@ -103,7 +103,7 @@ if ($validSession) {
             
             array_push($finalPosts, $posts[$i]);
             
-            if ($posts[$i]->hidden != true && $posts[$i]->visibility != "following") {
+            if (($posts[$i]->hidden ?? false) != true && $posts[$i]->visibility != "following") {
                 $postCount++;
             }
             
@@ -139,7 +139,7 @@ if ($validSession) {
        
        $maxDist = 1;
         
-        for ($i = count($finalPosts); $i >= 0; $i--) {
+        for ($i = count($finalPosts) - 1; $i >= 0; $i--) {
             $timeTotal = $timeTotal + ($finalPosts[$i]->time / 10000);
             $distanceTotal = $distanceTotal + $finalPosts[$i]->distance;
             $likesTotal = $likesTotal + $finalPosts[$i]->likes;
@@ -161,7 +161,7 @@ if ($validSession) {
         if ($distanceMean == 0) $distanceMean = 0.0001;
         if ($likesMean == 0) $likesMean = 0.0001;
         
-        for ($i = count($finalPosts); $i >= 0; $i--) {
+        for ($i = count($finalPosts) - 1; $i >= 0; $i--) {
             $timeTotal = $timeTotal + ($finalPosts[$i]->time / 10000);
             $distanceTotal = $distanceTotal + $finalPosts[$i]->distance;
             $likesTotal = $likesTotal + $finalPosts[$i]->likes;
@@ -171,7 +171,7 @@ if ($validSession) {
         $distDevTotal = 0;
         $likesDevTotal = 0;
     
-        for ($i = count($finalPosts); $i >= 0; $i--) {
+        for ($i = count($finalPosts) - 1; $i >= 0; $i--) {
             $timeDevTotal += abs(($finalPosts[$i]->time / 10000) - $timeMean);
             $distDevTotal += abs($finalPosts[$i]->distance - $distanceMean);
             $likesDevTotal += abs($finalPosts[$i]->likes - $likesMean);
@@ -189,7 +189,7 @@ if ($validSession) {
        
        $finalPosts = array_values($finalPosts);
     
-        for ($i = count($finalPosts); $i >= 0; $i--) {
+        for ($i = count($finalPosts) - 1; $i >= 0; $i--) {
             if (!is_null($finalPosts[$i])) {
                 $finalPosts[$i]->zTime = -(($finalPosts[$i]->time / 10000 - $timeMean) / $timeStDev);
                 $finalPosts[$i]->zDistance = ($finalPosts[$i]->distance - $distanceMean) / $distStDev;

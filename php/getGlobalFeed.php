@@ -37,7 +37,7 @@ if (isset($_POST["lat"]) and isset($_POST["long"]) and !is_null($_POST["lat"]) a
                         }
                     }
 
-                    if ($postCommArr[$v]->hidden != true) {
+                    if (($postCommArr[$v]->hidden ?? false) != true) {
                         $commentCount++;
                     }
                 }
@@ -87,7 +87,7 @@ if (isset($_POST["lat"]) and isset($_POST["long"]) and !is_null($_POST["lat"]) a
         $distanceTotal = 0;
         $likesTotal = 0;
 
-        for ($i = count($finalPosts); $i >= 0; $i--) {
+        for ($i = count($finalPosts) - 1; $i >= 0; $i--) {
             $timeTotal = $timeTotal + $finalPosts[$i]->time / 10000;
             $distanceTotal = $distanceTotal + $finalPosts[$i]->distance;
             $likesTotal = $likesTotal + $finalPosts[$i]->likes;
@@ -110,7 +110,7 @@ if (isset($_POST["lat"]) and isset($_POST["long"]) and !is_null($_POST["lat"]) a
             $likesMean = 0.0001;
         }
 
-        for ($i = count($finalPosts); $i >= 0; $i--) {
+        for ($i = count($finalPosts) - 1; $i >= 0; $i--) {
             $timeTotal = $timeTotal + $finalPosts[$i]->time / 10000;
             $distanceTotal = $distanceTotal + $finalPosts[$i]->distance;
             $likesTotal = $likesTotal + $finalPosts[$i]->likes;
@@ -120,7 +120,7 @@ if (isset($_POST["lat"]) and isset($_POST["long"]) and !is_null($_POST["lat"]) a
         $distDevTotal = 0;
         $likesDevTotal = 0;
 
-        for ($i = count($finalPosts); $i >= 0; $i--) {
+        for ($i = count($finalPosts) - 1; $i >= 0; $i--) {
             $timeDevTotal += abs($finalPosts[$i]->time / 10000 - $timeMean);
             $distDevTotal += abs($finalPosts[$i]->distance - $distanceMean);
             $likesDevTotal += abs($finalPosts[$i]->likes - $likesMean);
@@ -144,7 +144,7 @@ if (isset($_POST["lat"]) and isset($_POST["long"]) and !is_null($_POST["lat"]) a
 
         $finalPosts = array_values($finalPosts);
 
-        for ($i = count($finalPosts); $i >= 0; $i--) {
+        for ($i = count($finalPosts) - 1; $i >= 0; $i--) {
             if (!is_null($finalPosts[$i])) {
                 $finalPosts[$i]->zTime = -(
                     ($finalPosts[$i]->time / 10000 - $timeMean) /

@@ -88,7 +88,7 @@ if(isset($_POST["session"]) and file_exists("sessions.json") and isset($_POST["p
                                 $postFound = true;
                                 if ($posts[$x]->user != $uID) {
                                     $response = "notYourPost";
-                                } else if ($posts[$x]->hidden != true) {
+                                } else if (($posts[$x]->hidden ?? false) != true) {
                                     $posts[$x]->hidden = true;
                                     for ($uc=0; $uc < count($users); $uc++) {
                                         if ($users[$uc]->id == $posts[$x]->user && $users[$uc]->postCount != null) {

@@ -84,7 +84,7 @@ for ($i = count($posts) - 1; $i >= 0; $i--) {
                     }
                 }
                 
-                if ($postCommArr[$v]->hidden != true) {
+                if (($postCommArr[$v]->hidden ?? false) != true) {
                     $commentCount++;
                 }
             }
@@ -99,7 +99,7 @@ for ($i = count($posts) - 1; $i >= 0; $i--) {
         
         array_push($finalPosts, $posts[$i]);
         
-        if ($posts[$i]->hidden != true && $posts[$i]->visibility != "following") {
+        if (($posts[$i]->hidden ?? false) != true && $posts[$i]->visibility != "following") {
             $postCount++;
         }
         
@@ -176,7 +176,7 @@ if ($postCount < 50 || count($postUsers) < 3) {
                             }
                         }
                         
-                        if ($postCommArr[$v]->hidden != true) {
+                        if (($postCommArr[$v]->hidden ?? false) != true) {
                             $commentCount++;
                         }
                     }
@@ -193,7 +193,7 @@ if ($postCount < 50 || count($postUsers) < 3) {
                 
                 array_push($finalPosts, $posts[$x]);
                 
-                if ($posts[$x]->hidden != true && $posts[$x]->visibility != "following") {
+                if (($posts[$x]->hidden ?? false) != true && $posts[$x]->visibility != "following") {
                     $postCount++;
                 }
                 
