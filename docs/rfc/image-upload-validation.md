@@ -1,9 +1,12 @@
 # RFC: Validate uploaded images and enforce size limits
 
-> **Status as of 2026-08-21 (code at `0914871`): OPEN - unchanged.**
-> Verified live: still a non-strict `base64_decode` written to disk before any validation, with no size cap.
-> Line references below were re-verified against that commit.
-
+> **Status as of 2026-12-03: IMPLEMENTED.**
+> `createJsonPost.php` now caps and strictly decodes the payload, requires a
+> real PNG or JPEG via `getimagesizefromstring`, writes the file only after
+> validation, and rejects oversized uploads before the status.txt lock. The
+> client also switched to sending JPEG file parts: the host's ModSecurity
+> answers 406 to a high-entropy base64 data URL carried in a POST field, so
+> that shape is no longer used. Kept below for the original proposal.
 
 ## Problem
 `php/createJsonPost.php` accepts an unbounded, unvalidated base64 image and

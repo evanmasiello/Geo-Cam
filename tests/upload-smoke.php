@@ -12,6 +12,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', 'stderr');
 
 const VALID_PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const VALID_JPEG_B64 = '/9j/4AAQSkZJRgABAQEAYABgAAD//gA7Q1JFQVRPUjogZ2QtanBlZyB2MS4wICh1c2luZyBJSkcgSlBFRyB2NjIpLCBxdWFsaXR5ID0gODUK/9sAQwAFAwQEBAMFBAQEBQUFBgcMCAcHBwcPCwsJDBEPEhIRDxERExYcFxMUGhURERghGBodHR8fHxMXIiQiHiQcHh4e/9sAQwEFBQUHBgcOCAgOHhARFB4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4e/8AAEQgAAgACAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/aAAwDAQACEQMRAD8A8sooor86P7LP/9k=';
 
 // Child mode: synthesize one request and run the endpoint from the sandbox.
 if (isset($argv[1]) && strpos($argv[1], '--scenario=') === 0) {
@@ -39,6 +40,20 @@ if (isset($argv[1]) && strpos($argv[1], '--scenario=') === 0) {
             'tmp_name' => './upload.png',
             'error' => $scenario === 'fileerror' ? UPLOAD_ERR_INI_SIZE : UPLOAD_ERR_OK,
             'size' => filesize('./upload.png'),
+        ];
+    } elseif ($scenario === 'filejpg' || $scenario === 'filebad') {
+        $_POST = [
+            'lat' => '40.1',
+            'long' => '-74.2',
+            'session' => 'test-session-token',
+            'vis' => 'all',
+        ];
+        $_FILES['image'] = [
+            'name' => 'post.jpg',
+            'type' => 'image/jpeg',
+            'tmp_name' => './upload.jpg',
+            'error' => UPLOAD_ERR_OK,
+            'size' => filesize('./upload.jpg'),
         ];
     }
 
@@ -72,6 +87,7 @@ function makeSandbox(string $name): string
     }
     copy(__DIR__ . '/../php/createJsonPost.php', $dir . '/php/createJsonPost.php');
     file_put_contents($dir . '/php/upload.png', base64_decode(VALID_PNG_B64));
+    file_put_contents($dir . '/php/upload.jpg', base64_decode(VALID_JPEG_B64));
     return $dir;
 }
 
@@ -172,11 +188,27 @@ scenario('file', '1', function (string $dir) use (&$failures): void {
     $posts = json_decode((string)file_get_contents($dir . '/posts/posts.json'), true);
     $last = is_array($posts) ? end($posts) : null;
     check('file upload appended with next id', is_array($last) && ($last['id'] ?? null) === 11, $failures);
+    check('png filename recorded', is_array($last) && ($last['image'] ?? null) === 'post11.png', $failures);
     check('image file written', file_exists($dir . '/posts/post11.png'), $failures);
 });
 
 scenario('fileerror', 'tooBig', function (string $dir) use (&$failures): void {
     check('no image written', !file_exists($dir . '/posts/post11.png'), $failures);
+});
+
+scenario('filejpg', '1', function (string $dir) use (&$failures): void {
+    $posts = json_decode((string)file_get_contents($dir . '/posts/posts.json'), true);
+    $last = is_array($posts) ? end($posts) : null;
+    check('jpeg upload appended with next id', is_array($last) && ($last['id'] ?? null) === 11, $failures);
+    check('jpeg filename recorded', is_array($last) && ($last['image'] ?? null) === 'post11.jpg', $failures);
+    check('jpeg file written', file_exists($dir . '/posts/post11.jpg'), $failures);
+    check('no png written', !file_exists($dir . '/posts/post11.png'), $failures);
+});
+
+scenario('filebad', 'badImage', function (string $dir) use (&$failures): void {
+    check('no jpeg written', !file_exists($dir . '/posts/post11.jpg'), $failures);
+}, function (string $dir): void {
+    file_put_contents($dir . '/php/upload.jpg', 'not really an image');
 });
 
 if ($failures > 0) {

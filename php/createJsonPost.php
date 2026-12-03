@@ -32,7 +32,7 @@ if(($hasFileUpload or isset($_POST["image"])) and isset($_POST["lat"]) and isset
     
     // Validate the upload before touching the lock. An oversized or
     // undecodable payload must fail fast instead of stalling every writer
-    // behind status.txt and leaving a junk .png behind.
+    // behind status.txt and leaving a junk image file behind.
     if ($hasFileUpload) {
         // The browser sends the image as a file part. The host's ModSecurity
         // rule set answers 406 to a high-entropy base64 data URL carried in a
@@ -62,14 +62,14 @@ if(($hasFileUpload or isset($_POST["image"])) and isset($_POST["lat"]) and isset
         // Legacy path: base64 data URL in a POST field, kept for older clients.
         $img = $_POST["image"];
         
-        // ~12 MB of image data, base64-inflated. The canvas is a 1080x1080
+        // ~12 MB of base64-inflated data. Legacy clients send a full 1080x1080
         // PNG, so this leaves ample headroom while refusing disk-fill uploads.
         if (strlen($img) > 16000000) {
             echo "tooBig";
             exit;
         }
         
-        $img = str_replace('data:image/png;base64,', '', $img);
+        $img = str_replace(['data:image/png;base64,', 'data:image/jpeg;base64,'], '', $img);
         $img = str_replace(' ', '+', $img);
         
         $fileData = base64_decode($img, true);
@@ -82,9 +82,10 @@ if(($hasFileUpload or isset($_POST["image"])) and isset($_POST["lat"]) and isset
 
     $imageInfo = @getimagesizefromstring($fileData);
 
-    // Require a real PNG and cap the dimensions so a decompression bomb
-    // cannot exhaust memory when the thumbnail is generated.
-    if ($imageInfo === false || $imageInfo[2] !== IMAGETYPE_PNG || $imageInfo[0] > 2160 || $imageInfo[1] > 2160) {
+    // Accept PNG (legacy clients) or JPEG, and cap the dimensions so a
+    // decompression bomb cannot exhaust memory when the thumbnail is generated.
+    $imageType = is_array($imageInfo) ? ($imageInfo[2] ?? 0) : 0;
+    if ($imageInfo === false || ($imageType !== IMAGETYPE_PNG && $imageType !== IMAGETYPE_JPEG) || $imageInfo[0] > 2160 || $imageInfo[1] > 2160) {
         echo "badImage";
         exit;
     }
@@ -181,7 +182,8 @@ if(($hasFileUpload or isset($_POST["image"])) and isset($_POST["lat"]) and isset
            $id = $posts[count($posts)-1]->id + 1;
        }
 
-       $filename = 'post' .$id .'.png';
+       $imageExtension = ($imageType === IMAGETYPE_JPEG) ? 'jpg' : 'png';
+       $filename = 'post' .$id .'.' .$imageExtension;
        
        //Add function to use binary search for post Id and image file name
        

@@ -114,7 +114,8 @@ if(isset($_POST["session"]) and file_exists("sessions.json") and isset($_POST["p
                                 $posts[$x]->user = -1;
                                 $posts[$x]->hidden = true;
                                 $postId = $posts[$x]->id;
-                                chmod("../posts/post" . $postId . ".png", 0640);
+                                $imageName = ($posts[$x]->image ?? null) ?: ('post' . $postId . '.png');
+                                chmod("../posts/" . $imageName, 0640);
                                 //error_log("in 5");
                             }
                             if (property_exists($posts[$x], "comments") && $posts[$x]->comments != null) {

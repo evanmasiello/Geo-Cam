@@ -397,7 +397,7 @@ function finishUpload() {
                 // Send the image as a file part. The host's ModSecurity rule
                 // set answers 406 to a high-entropy base64 data URL carried in
                 // a normal POST field, so that shape must not be used.
-                formData.append("image", dataUrlToBlob(imageDataUrl), "post.png");
+                formData.append("image", dataUrlToBlob(imageDataUrl), "post.jpg");
                 if (camLat !== undefined && camLat !== null) formData.append("lat", camLat);
                 if (camLong !== undefined && camLong !== null) formData.append("long", camLong);
                 formData.append("session", session);
@@ -770,7 +770,9 @@ function captureClick() {
     //document.getElementById('capture').onclick = "resetCam()";
     //document.getElementById("loadingOverlay").style.display = "block";
 
-    imageDataUrl = canvas.toDataURL();
+    // JPEG keeps a 1080x1080 photo at a few hundred KB instead of the 3-5 MB
+    // a PNG produces, which is most of the upload time on mobile.
+    imageDataUrl = canvas.toDataURL("image/jpeg", 0.85);
 }
 
 player.setAttribute("playsinline", true);

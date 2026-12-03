@@ -95,6 +95,7 @@ if(isset($_POST["session"]) and file_exists("sessions.json") and isset($_POST["p
                                     }
                                     $deleteValid = true;
                                     $savePostId = $posts[$x]->id;
+                                    $saveImage = ($posts[$x]->image ?? null) ?: ('post' . $posts[$x]->id . '.png');
                                 }
                             }
                         }
@@ -102,7 +103,7 @@ if(isset($_POST["session"]) and file_exists("sessions.json") and isset($_POST["p
                         if ($deleteValid && file_put_contents("../posts/posts.json", json_encode(array_values($posts))) and file_put_contents("users.json", json_encode($users))) {
                             $response = 1;
                             sendMessage("Whoops! " . $users[$userIdSave]->user . " just deleted a post! They've now made " . $users[$userIdSave]->postCount . " posts");
-                            chmod("../posts/post" . $postId . ".png", 0640);
+                            chmod("../posts/" . $saveImage, 0640);
                             logAction($users[$userIdSave]->user . " (user id " . $users[$userIdSave]->id . ") just deleted post #" . $savePostId . " They've now made " . $users[$userIdSave]->postCount . " posts");
                         }
         
