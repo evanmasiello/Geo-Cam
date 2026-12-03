@@ -2,6 +2,8 @@
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
 
+require_once __DIR__ . "/passwordHelpers.php";
+
 
 function shutdown()
 {
@@ -77,7 +79,6 @@ if(isset($_POST["session"]) and file_exists("sessions.json") and isset($_POST["p
         //verify mail is unique and proper
         //save new user info and resent verification state
         
-        $passHash = hash("sha256", $_POST["pass"], false);
         
         for ($r=0; $r < count($sessions); $r++) {
             if ($sessionHash == $sessions[$r]->key && (time() - intval($sessions[$r]->time)) < 7776000) {
@@ -86,7 +87,7 @@ if(isset($_POST["session"]) and file_exists("sessions.json") and isset($_POST["p
                 $users = json_decode(file_get_contents("users.json"));
         
                 for ($m=0; $m < count($users); $m++) {
-                    if ($users[$m]->id == $uID and $passHash == $users[$m]->pass) {
+                    if ($users[$m]->id == $uID and verifyPassword($_POST["pass"], $users[$m]->pass)) {
                         $validSession = true;
                         $userObj = $users[$m];
                         $oldName = $users[$m]->user;

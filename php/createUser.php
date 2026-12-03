@@ -2,6 +2,8 @@
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
 
+require_once __DIR__ . "/passwordHelpers.php";
+
 require_once __DIR__ . "/sessionHelpers.php";
 
 
@@ -69,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
         $locationUsers = $file_nameUsers;
         
         $uname = htmlspecialchars(trim($_POST['uname']));
-        $pass = hash("sha256", $_POST['pass'], false);
+        $pass = hashPassword($_POST['pass']);
         $email = $_POST['email'];
         
         $time = strval(round(microtime(true)));

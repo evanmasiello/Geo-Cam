@@ -2,6 +2,8 @@
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
 
+require_once __DIR__ . "/passwordHelpers.php";
+
 
 function shutdown()
 {
@@ -42,8 +44,7 @@ if(isset($_POST["session"]) and file_exists("sessions.json") and isset($_POST["p
     
     $validSession = false;
     
-    $oldPass = hash("sha256", $_POST["pass"], false);
-    $newPass = hash("sha256", $_POST["passNew"], false);
+    $newPass = hashPassword($_POST["passNew"]);
     
     for ($r=0; $r < count($sessions); $r++) {
         if ($sessionHash == $sessions[$r]->key && (time() - intval($sessions[$r]->time)) < 7776000) {
@@ -65,7 +66,7 @@ if(isset($_POST["session"]) and file_exists("sessions.json") and isset($_POST["p
             //error_log("old pass: " . $oldPass);
             
             
-            if ($users[$i]->id == $uID and $users[$i]->pass == $oldPass) {
+            if ($users[$i]->id == $uID and verifyPassword($_POST["pass"], $users[$i]->pass)) {
                 
                 $users[$i]->pass = $newPass;
                 

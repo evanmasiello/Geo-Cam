@@ -2,6 +2,8 @@
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
 
+require_once __DIR__ . "/passwordHelpers.php";
+
     
 function shutdown()
 {
@@ -75,7 +77,7 @@ if (isset($_GET["key"]) and (strlen($_GET["key"]) > 0)) {
                 $userArr = json_decode(file_get_contents($userFile));
                 
                 for ($i=0; $i < count($userArr); $i ++) {
-                    if ($userArr[$i]->id == $userID) $userArr[$i]->pass = hash("sha256", $tempPass, false);
+                    if ($userArr[$i]->id == $userID) $userArr[$i]->pass = hashPassword($tempPass);
                 }
                 
             } else {

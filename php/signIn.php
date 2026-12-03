@@ -2,6 +2,8 @@
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
 
+require_once __DIR__ . "/passwordHelpers.php";
+
 require_once __DIR__ . "/sessionHelpers.php";
 
 
@@ -41,10 +43,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
         $locationUsers = $file_nameUsers;
         
         $uname = htmlspecialchars($_POST['uname']);
-        $pass = hash("sha256", $_POST['pass'], false);
         
         $time = strval(round(microtime(true)));
         
+        $userIsLegit = false;
+        $usersNeedUpgrade = false;
         if (file_exists($locationUsers)) {
             
             $jsonDataUsers = file_get_contents($locationUsers);
@@ -52,14 +55,24 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
             $jsonArrayUsers = json_decode($jsonDataUsers);
             
             for ($x = 0; $x < count($jsonArrayUsers); $x++) {
-                if (strtolower($jsonArrayUsers[$x]->user) == strtolower($uname) and $jsonArrayUsers[$x]->pass == $pass) {
+                if (strtolower($jsonArrayUsers[$x]->user) == strtolower($uname) and verifyPassword($_POST['pass'], $jsonArrayUsers[$x]->pass)) {
                     $userIsLegit = true;
                     $userID = $jsonArrayUsers[$x]->id;
+                    if (isLegacyPasswordHash($jsonArrayUsers[$x]->pass)) {
+                        // Upgrade a legacy SHA-256 hash now that the password is known.
+                        $jsonArrayUsers[$x]->pass = hashPassword($_POST['pass']);
+                        $usersNeedUpgrade = true;
+                    }
                 }
             }
             
         }
         
+        if ($userIsLegit and $usersNeedUpgrade) {
+            // Best effort: if this write fails the legacy hash still verifies.
+            file_put_contents($locationUsers, json_encode($jsonArrayUsers));
+        }
+
         if ($userIsLegit) {
         
             $session = bin2hex(random_bytes(32));
