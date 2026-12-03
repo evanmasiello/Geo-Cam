@@ -1,7 +1,8 @@
 # RFC: Move the flat-file JSON store to SQLite
 
-> **Status: proposed.** The maintainer has asked to start. Nothing changes on
-> production until Phase 1 (import and validation, no cutover) is approved.
+> **Status: implemented 2026-12-03.** The cutover ran with about one second of
+> downtime (see Outcome). The design changed in one respect: records are stored as
+> JSON documents with keys and positions, not as normalised tables. See Outcome.
 >
 > This RFC corrects one claim from `o1-post-lookups.md`. That document said
 > SQLite would be the next large feed speedup. Measurements on the production
@@ -136,3 +137,26 @@ the JSON backups, protected by the existing `.htaccess` rules.
 3. Keep the JSON backups indefinitely. Recommended.
 4. Keep every API response shape identical. Recommended, because the client
    depends on those shapes.
+
+## Outcome
+
+- **Shape.** Each collection is a table `c_<name>(pos, k, doc)`. `doc` is the
+  record as JSON, `k` is its identifying field (or a position fallback), and
+  `pos` keeps its place in the original array. Responses are unchanged, which
+  is why the design stayed close to the JSON shapes. Normalising hot tables
+  (for example posts, likes and follows) into real columns is future work, one
+  table at a time, behind the same tests.
+- **Locking.** One write lock per request, taken on first access. `BEGIN
+  IMMEDIATE` on SQLite and `flock` in json mode. `status.txt` is retired.
+- **Verification.** Golden test (30 requests, both backends, identical
+  responses and stored data). Endpoint sweep (every endpoint on empty and bogus
+  input). Dry run on live data: all eight collections identical to JSON (2,439
+  users, 3,343 posts, 8 sessions, 2,878 mail keys, 40 reset keys, 15 blocked
+  words).
+- **Cutover.** Freeze, import with verification, unfreeze. The frozen window was
+  under one second of step time. The backend flag is `php/db/backend`.
+- **Rollback.** Freeze, `Store::maintenance('rollback')` (exports SQLite back
+  to the JSON files and sets the flag to json), unfreeze. The export writes the
+  newest data, so nothing written since the cutover is lost.
+- **Backups.** The deploy backup job downloads a checksum-verified,
+  integrity-checked database snapshot whenever the flag says sqlite.

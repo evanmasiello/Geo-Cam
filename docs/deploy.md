@@ -192,3 +192,16 @@ HTTP by adding to `.htaccess` in the web root:
 
 If the remote state ever drifts out of sync with reality, delete that file on
 the server and the next run will re-upload everything.
+
+## Database backups and rollback (SQLite)
+
+Once `php/db/backend` says `sqlite`, the live data is in
+`php/db/geocam.sqlite`, and the JSON files are frozen snapshots from the
+cutover. The backup job downloads the database twice, accepts it only when the
+two copies are byte-identical, and runs `PRAGMA integrity_check` on it. Restore
+by uploading `backup/php/db/geocam.sqlite` to `php/db/`.
+
+Rollback is a one-off workflow, not a manual edit, so the freeze is always
+released. It freezes writers, calls `Store::maintenance('rollback')` (which
+exports SQLite back to the JSON files and switches the flag to json), then
+unfreezes. See `docs/rfc/sqlite-migration.md`, Outcome.

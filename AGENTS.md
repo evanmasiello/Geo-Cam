@@ -26,22 +26,20 @@ code and when refactoring; do not "fix" working code solely to satisfy them.
 
 ## Testing & CI
 
-- `tests/lint-php.sh` runs `php -l` over `php/*.php`; `tests/lint-js.sh` runs
-  `node --check` over `js/*.js`; `tests/upload-smoke.sh` runs
-  `tests/upload-smoke.php`, a functional smoke test of `php/createJsonPost.php`
-  (valid upload, fresh store, invalid/oversized image, bad session, bad
-  location, and the `post_max_size` discard path); `tests/session-prune.sh`
-  covers 90-day session expiry and reindexing; `tests/feed-smoke.sh` covers
-  `newGetPost.php` and `getPostsComments.php` username/comment mapping;
-  `tests/session-extras-smoke.sh` covers the `followingMe`/`blockedMe`/
-  `followLiked` lists now returned by `checkSession.php`.
-  `tests/run.sh` runs all six and exits non-zero on any failure. Each script
-  skips gracefully if its tool is missing, so they are safe to run locally.
-- CI runs on every push/PR to `main` via `.github/workflows/ci.yml` on a
-  GitHub-hosted `ubuntu-latest` runner (no manual runner configuration needed):
-  it installs PHP + Node and executes `bash tests/run.sh`.
-- Scope is syntax/compilation plus the one upload smoke test. When changing
-  behavior, extend `tests/` rather than relying on manual reasoning alone.
+- `tests/run.sh` runs every suite and exits non-zero on any failure. CI and
+  the deploy lint run it on PHP 8.0 and 8.1 with `pdo_sqlite`, `sqlite3` and
+  `gd`.
+- Suites: `lint-php.sh`, `lint-js.sh`, `upload-smoke.sh` (createJsonPost),
+  `feed-smoke.sh` (feed username mapping), `session-prune.sh`,
+  `session-extras-smoke.sh` (checkSession lists), `password-smoke.sh` (bcrypt
+  and the legacy upgrade), `golden-smoke.sh` (30 requests run through both
+  backends; responses and stored data must match), and `endpoint-sweep.sh`
+  (every endpoint loads and runs without a fatal).
+- Backend switch: `GEOCAM_TEST_BACKEND=sqlite bash tests/run.sh` runs the
+  suites against SQLite. Each endpoint call imports the sandbox fixtures first
+  and exports the database back to JSON afterwards, so the same assertions apply.
+- Every behaviour change needs a test. The golden and sweep tests copy every
+  endpoint, so new endpoints are covered automatically.
 
 ## Security posture (context for reviews)
 
@@ -68,6 +66,11 @@ framework and no build step**. All persistence is a **flat-file JSON store**
 - HTML entry points: `index.html`, `camera.html`, `pc.html`, `link.html`.
 
 ### Data model / files
+- Data lives in SQLite at `php/db/geocam.sqlite`, behind `php/store.php`.
+  The JSON files are frozen snapshots from the cutover, kept for rollback.
+  Endpoints must read and write collections through `Store::all`,
+  `Store::has` and `Store::save`, never through `file_get_contents` on a
+  data file. `php/db/` is denied from the web by its own `.htaccess`.
 - `../posts/posts.json` — posts. Key fields: `id`, `user` (owner id),
   `lat`, `long`, `time`, `comments`, `likes`, `visibility` (`"all"` |
   `"following"`), `hidden` (soft-delete flag).
@@ -93,9 +96,9 @@ framework and no build step**. All persistence is a **flat-file JSON store**
   **index** into the posts array. The two diverge once the array is compacted
   (`array_values`/`array_splice`).
 - Soft deletes use the `hidden` flag; images are `chmod`'d, not deleted.
-- Concurrency is serialized by a `status.txt` "OPEN"/"CLOSED" file mutex that
-  is known-broken (infinite waits, dead `shutdown()` handlers, lock stealing) —
-  see the `flock()` RFC.
+- Concurrency: each request takes one write lock through `Store` (`BEGIN
+  IMMEDIATE` on SQLite). `status.txt` is no longer used. `php/db/freeze`
+  makes every request answer 503 during a cutover.
 - Basic lint/compilation checks live in `tests/` (run `bash tests/run.sh`); they
   are also enforced in CI on every push/PR to `main` (see
   `.github/workflows/ci.yml`). Details in **Testing & CI** above.
