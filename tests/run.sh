@@ -4,7 +4,7 @@ set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 rc=0
-for script in lint-php.sh lint-js.sh upload-smoke.sh session-prune.sh; do
+for script in lint-php.sh lint-js.sh upload-smoke.sh feed-smoke.sh session-prune.sh; do
   if ! bash "$here/$script"; then
     rc=1
   fi

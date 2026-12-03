@@ -63,6 +63,13 @@ $finalPostCount = 0;
 
 $users = json_decode(file_get_contents("users.json"));
 
+$userNameById = [];
+if (is_array($users)) {
+    foreach ($users as $userRow) {
+        if (isset($userRow->id)) $userNameById[$userRow->id] = $userRow->user;
+    }
+}
+
 $minTime = $posts[0]->time;
 
 $accessCodeFile = "accessCode.txt";
@@ -84,9 +91,7 @@ for ($i = count($posts)-1; $i >= 0; $i--) {
         
         $userVar = "";
         
-        for ($c=0; $c < count($users); $c++) {
-            if ($users[$c]->id == $posts[$i]->user) $userVar = $users[$c]->user;
-        }
+        if (isset($userNameById[$posts[$i]->user])) $userVar = $userNameById[$posts[$i]->user];
         
         if ($posts[$i]->user == -1) $userVar = "deleted user";
         
@@ -102,10 +107,8 @@ for ($i = count($posts)-1; $i >= 0; $i--) {
                 
                 $notFound = true;
                 
-                for ($b=0; $b < count($users); $b++) {
-                    if ($postCommArr[$v]->user == $users[$b]->id) {
-                        $postCommArr[$v]->userName = $users[$b]->user;
-                    }
+                if (isset($userNameById[$postCommArr[$v]->user])) {
+                    $postCommArr[$v]->userName = $userNameById[$postCommArr[$v]->user];
                 }
                 
                 if (($postCommArr[$v]->hidden ?? false) != true) {

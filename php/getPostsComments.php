@@ -16,11 +16,18 @@ $posts = json_decode($postData);
 
 $users = json_decode(file_get_contents("users.json"));
 
+$userNameById = [];
+if (is_array($users)) {
+    foreach ($users as $userRow) {
+        if (isset($userRow->id)) $userNameById[$userRow->id] = $userRow->user;
+    }
+}
+
 $notFound = true;
 
 $searchId = $_POST["id"];
 
-for ($i = count($posts); $i >= 0 && $notFound; $i--) {
+for ($i = count($posts) - 1; $i >= 0 && $notFound; $i--) {
     
     if ($posts[$i]->id == $searchId) {
         
@@ -32,14 +39,8 @@ for ($i = count($posts); $i >= 0 && $notFound; $i--) {
             $postCommArr = json_decode($posts[$i]->comments);
             
             for ($v=0; $v < count($postCommArr); $v++) {
-                
-                $notFound = true;
-                
-                for ($b=0; $b < count($users) && $notFound; $b++) {
-                    if ($postCommArr[$v]->user == $users[$b]->id) {
-                        $notFound = false;
-                        $postCommArr[$v]->userName = $users[$b]->user;
-                    }
+                if (isset($userNameById[$postCommArr[$v]->user])) {
+                    $postCommArr[$v]->userName = $userNameById[$postCommArr[$v]->user];
                 }
             }
             

@@ -24,6 +24,13 @@ $postUsers = array();
 
 $users = json_decode(file_get_contents("users.json"));
 
+$userNameById = [];
+if (is_array($users)) {
+    foreach ($users as $userRow) {
+        if (isset($userRow->id)) $userNameById[$userRow->id] = $userRow->user;
+    }
+}
+
 for ($i = count($posts) - 1; $i >= 0; $i--) {
     //if (distance($_POST["lat"], $_POST["long"], $post->lat, $post->long) > 1) {
     
@@ -49,9 +56,7 @@ for ($i = count($posts) - 1; $i >= 0; $i--) {
     
     if ($distance <= 1) {
         
-        for ($c=0; $c < count($users); $c++) {
-            if ($users[$c]->id == $posts[$i]->user) $userVar = $users[$c]->user;
-        }
+        if (isset($userNameById[$posts[$i]->user])) $userVar = $userNameById[$posts[$i]->user];
         
         if ($posts[$i]->user == -1) $userVar = "deleted user";
         
@@ -78,10 +83,8 @@ for ($i = count($posts) - 1; $i >= 0; $i--) {
                 
                 $notFound = true;
                 
-                for ($b=0; $b < count($users); $b++) {
-                    if ($postCommArr[$v]->user == $users[$b]->id) {
-                        $postCommArr[$v]->userName = $users[$b]->user;
-                    }
+                if (isset($userNameById[$postCommArr[$v]->user])) {
+                    $postCommArr[$v]->userName = $userNameById[$postCommArr[$v]->user];
                 }
                 
                 if (($postCommArr[$v]->hidden ?? false) != true) {
@@ -148,9 +151,7 @@ if ($postCount < 50 || count($postUsers) < 3) {
                     array_push($postUsers, $posts[$x]->user);
                 }
                 
-                for ($c=0; $c < count($users); $c++) {
-                    if ($users[$c]->id == $posts[$x]->user) $userVar = $users[$c]->user;
-                }
+                if (isset($userNameById[$posts[$x]->user])) $userVar = $userNameById[$posts[$x]->user];
                 
                 if ($posts[$x]->user == -1) $userVar = "deleted user";
                 
@@ -168,10 +169,8 @@ if ($postCount < 50 || count($postUsers) < 3) {
                         
                         $notFound = true;
                         
-                        for ($b=0; $b < count($users); $b++) {
-                            if ($postCommArr[$v]->user == $users[$b]->id) {
-                                $postCommArr[$v]->userName = $users[$b]->user;
-                            }
+                        if (isset($userNameById[$postCommArr[$v]->user])) {
+                            $postCommArr[$v]->userName = $userNameById[$postCommArr[$v]->user];
                         }
                         
                         if (($postCommArr[$v]->hidden ?? false) != true) {

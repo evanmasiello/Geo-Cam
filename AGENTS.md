@@ -31,9 +31,10 @@ code and when refactoring; do not "fix" working code solely to satisfy them.
   `tests/upload-smoke.php`, a functional smoke test of `php/createJsonPost.php`
   (valid upload, fresh store, invalid/oversized image, bad session, bad
   location, and the `post_max_size` discard path); `tests/session-prune.sh`
-  covers 90-day session expiry and reindexing. `tests/run.sh` runs all four and
-  exits non-zero on any failure. Each script skips gracefully if its tool is
-  missing, so they are safe to run locally.
+  covers 90-day session expiry and reindexing; `tests/feed-smoke.sh` covers
+  `newGetPost.php` and `getPostsComments.php` username/comment mapping.
+  `tests/run.sh` runs all five and exits non-zero on any failure. Each script
+  skips gracefully if its tool is missing, so they are safe to run locally.
 - CI runs on every push/PR to `main` via `.github/workflows/ci.yml` on a
   GitHub-hosted `ubuntu-latest` runner (no manual runner configuration needed):
   it installs PHP + Node and executes `bash tests/run.sh`.

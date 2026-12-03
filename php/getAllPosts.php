@@ -26,6 +26,13 @@ $finalPostCount = 0;
 
 $users = json_decode(file_get_contents("users.json"));
 
+$userNameById = [];
+if (is_array($users)) {
+    foreach ($users as $userRow) {
+        if (isset($userRow->id)) $userNameById[$userRow->id] = $userRow->user;
+    }
+}
+
 $minTime = $posts[0]->time;
 
 //foreach ($posts as $post) {
@@ -35,9 +42,7 @@ for ($i = count($posts)-1; $i >= 0; $i--) {
         if ($posts[$i]->time < $minTime) $minTime = $posts[$i]->time;
         
         $userVar = "deleted user";
-        for ($c=0; $c < count($users); $c++) {
-            if ($users[$c]->id == $posts[$i]->user)         $userVar = $users[$c]->user;
-        }
+        if (isset($userNameById[$posts[$i]->user])) $userVar = $userNameById[$posts[$i]->user];
 
         if ($posts[$i]->user == -1) $userVar = "deleted user";
 
