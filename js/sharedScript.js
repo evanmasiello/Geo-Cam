@@ -382,6 +382,8 @@ function checkSession(shouldUpdate) {
                             
                             var storeScroll = document.documentElement.scrollTop;
                             
+                            scrollRestoreTarget = storeScroll;
+
                             filterPosts();
                             
                             document.documentElement.scrollTop = storeScroll;
@@ -1151,6 +1153,8 @@ function logOut() {
         usersFollowingMe = [];
         followLiked = [];
         
+        scrollRestoreTarget = storeScroll;
+
         filterPosts();
         
         document.documentElement.scrollTop = storeScroll;
@@ -1432,6 +1436,8 @@ function blockUser(id) {
                             console.log("last displayed = " + lastPostDisplayed );
                             var storeScroll = document.documentElement.scrollTop;
                             
+                            scrollRestoreTarget = storeScroll;
+
                             filterPosts();
                             
                             document.documentElement.scrollTop = storeScroll;
@@ -1728,6 +1734,8 @@ function unblockUser(id) {
                             
                             var storeScroll = document.documentElement.scrollTop;
                             
+                            scrollRestoreTarget = storeScroll;
+
                             filterPosts();
                             
                             document.documentElement.scrollTop = storeScroll;

@@ -277,7 +277,7 @@ slider.oninput = function() {
   }
   
   //display(arrayOfPosts);
-  filterPosts();
+  filterPostsSoon();
 }
 
 var postsToDisplay = "all";
@@ -286,6 +286,18 @@ var arrayOfPosts = [];
 
 var usersBlockedMe = [];
 var usersFollowingMe = [];
+
+// display() may be asked to keep the current feed position (filters, closing
+// the profile, login state changes). Callers that already saved an offset set
+// this before calling filterPosts()/display(); null means "use current scroll".
+var scrollRestoreTarget = null;
+
+var filterDebounceTimer = null;
+
+function filterPostsSoon() {
+  if (filterDebounceTimer !== null) clearTimeout(filterDebounceTimer);
+  filterDebounceTimer = setTimeout(function() { filterPosts(); }, 120);
+}
 
 function filterPosts() {
   arrayOfPosts = [];
@@ -863,6 +875,12 @@ var counter = 0;
 var maxNotHit = true;
 
 function display(jsonInfo) {
+    var restoreTarget = scrollRestoreTarget;
+    if (restoreTarget === null || typeof restoreTarget === "undefined") {
+        restoreTarget = window.pageYOffset || document.documentElement.scrollTop || 0;
+    }
+    scrollRestoreTarget = null;
+
    //console.log("json info: " + jsonInfo);
    //console.log("json info length: " + jsonInfo.length);
     
@@ -916,6 +934,16 @@ function display(jsonInfo) {
         profileShouldScroll = false;
     }
     
+    // Clearing the feed collapses the document, so a restore done right after
+    // the initial fill clamps to the short list and jumps. Render enough posts
+    // to reach the previous offset, then restore it.
+    var guard = 0;
+    while (restoreTarget > 0 && restoreTarget + window.innerHeight > document.documentElement.scrollHeight && counter < imagesToDisplay.length && guard < 1000) {
+        fillPics(imagesToDisplay);
+        guard++;
+    }
+    if (restoreTarget > 0) window.scrollTo(0, restoreTarget);
+
 }
 
 function checkLikesLoad(jsonInfo) {
@@ -2340,6 +2368,7 @@ function closeProfile() {
     document.getElementById("profileDisplay").style.display = "none";
     profileFilter = -1;
     
+    scrollRestoreTarget = scrollTopVar;
     filterPosts();
     
     //document.getElementById("feed").style.paddingLeft = "0px";
@@ -2421,6 +2450,7 @@ function showProfile(id, postId) {
     
    //console.log("only showing posts by: " + id);
     
+    scrollRestoreTarget = 0;
     filterPosts();
     
     var uname = arrayOfPosts[0].postedBy;
