@@ -71,19 +71,18 @@ been revoked, so this is now hygiene rather than a leak.
 
 ---
 
-## 3. Delete dev/test artifacts from the web root
+## 3. Delete dev/test artifacts from the web root — repo cleanup done
 
-These are live PHP endpoints, unauthenticated, one uncommented line away
-from doing something real:
+Removed from the repository on 2026-12-03:
 
 - `php/checkCharacters.php` — hardcoded test string, echoes a fixed result
 - `php/testMessage.php` — reads `discord.txt`, `curl_exec` commented out
-- `php/getAllLocations.php` — builds links from every post's GPS, `echo`
-  commented out
+- `php/getAllLocations.php` — builds links from every post's GPS
+- root `allPosts.php` — unused post enumeration stub
 
-They are kept in the repo so it mirrors production. Delete them here and
-from the repo together, or leave both — do not delete only one side, or the
-drift starts again.
+The deploy workflow is upload-only and does not delete files left on the
+server. Remove those four paths from the live web root as part of the one-time
+cleanup; otherwise they remain reachable despite being gone from git.
 
 ---
 

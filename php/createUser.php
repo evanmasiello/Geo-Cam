@@ -2,6 +2,8 @@
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
 
+require_once __DIR__ . "/sessionHelpers.php";
+
 
 function shutdown()
 {
@@ -209,6 +211,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
             $jsonDataSesh = file_get_contents($locationSesh);
                 
             $jsonArraySesh = json_decode($jsonDataSesh);
+            $jsonArraySesh = pruneExpiredSessions(is_array($jsonArraySesh) ? $jsonArraySesh : []);
                 
             $newSet = Array (
                 "key" => hash("sha256", $session, false),
