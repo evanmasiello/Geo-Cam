@@ -430,6 +430,27 @@ final class Store
     public static function maintenance(string $action): array
     {
         self::ensureDbDir();
+        if ($action === 'status') {
+            return ['backend' => self::backend(), 'frozen' => file_exists(self::dbDir() . '/freeze')];
+        }
+        if ($action === 'dryrun') {
+            // Rehearse the import on live data without changing the backend.
+            // The live database is only ever written by the sqlite backend, so
+            // refuse if it is already the active one.
+            if (self::backend() !== 'json') {
+                throw new RuntimeException('backend is already sqlite; dry run refused');
+            }
+            $handle = fopen(self::dbDir() . '/store.lock', 'c');
+            flock($handle, LOCK_EX);
+            try {
+                $report = ['imported' => self::importFromJson(), 'verify' => self::verifyAgainstJson()];
+            } finally {
+                flock($handle, LOCK_UN);
+                fclose($handle);
+            }
+            $report['backend'] = 'json';
+            return $report;
+        }
         if ($action === 'freeze') {
             file_put_contents(self::dbDir() . '/freeze', date('c'));
             return ['frozen' => true];
