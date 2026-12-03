@@ -35,3 +35,20 @@ jobs:
             n=$(printf '%s' "$log" | grep -cF "$pat" || true)
             echo "matches [$pat]: $n"
           done
+
+          redact() {
+            sed -E \
+              -e 's#/home/[^/ ]+#/home/[redacted]#g' \
+              -e 's#/public_html[^ :"]*#/public_html/[redacted]#g' \
+              -e 's#[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+#[redacted-email]#g' \
+              -e 's#\b([0-9]{1,3}\.){3}[0-9]{1,3}\b#[redacted-ip]#g'
+          }
+
+          echo "=== newest 30 log lines (redacted) ==="
+          printf '%s\n' "$log" | tail -n 30 | redact | cut -c1-280 || true
+
+          echo "=== most frequent warning signatures (path-stripped) ==="
+          printf '%s\n' "$log" \
+            | sed -E 's# in /home/[^ ]+ ##; s# in /public_html[^ ]+ ##' \
+            | grep -oE 'PHP Warning:  .* on line [0-9]+$' \
+            | sort | uniq -c | sort -rn | head -8 || true
