@@ -2,6 +2,7 @@
 // Smoke test for checkSession.php's combined "me" lists (followingMe,
 // blockedMe, followLiked) that replaced three separate client requests.
 
+require_once __DIR__ . '/backend.php';
 error_reporting(E_ALL);
 ini_set('display_errors', 'stderr');
 
@@ -18,6 +19,8 @@ $dir = sys_get_temp_dir() . '/geocam-session-extras-' . getmypid();
 exec('rm -rf ' . escapeshellarg($dir));
 mkdir($dir . '/php', 0777, true);
 copy(__DIR__ . '/../php/checkSession.php', $dir . '/php/checkSession.php');
+copy(__DIR__ . '/../php/store.php', $dir . '/php/store.php');
+copy(__DIR__ . '/../php/notify.php', $dir . '/php/notify.php');
 
 file_put_contents($dir . '/php/sessions.json', json_encode([
     ['key' => hash('sha256', $token), 'userId' => 1, 'time' => time()],
@@ -50,7 +53,7 @@ function check(string $label, bool $ok, int &$failures): void
     }
 }
 
-$valid = json_decode(runChild($dir, $token), true);
+$valid = json_decode(geocamRunBacked($dir, fn() => runChild($dir, $token)), true);
 echo "valid session:\n";
 check('session is valid', is_array($valid) && ($valid['user'] ?? null) === 'me', $failures);
 check('followingMe lists users who follow me', ($valid['followingMe'] ?? null) === [2], $failures);
@@ -58,7 +61,7 @@ check('blockedMe lists users who blocked me', ($valid['blockedMe'] ?? null) === 
 check('followLiked merges likes of followed users', ($valid['followLiked'] ?? null) === [11, 12], $failures);
 check('password and email are not exposed', is_array($valid) && !isset($valid['pass']) && !isset($valid['email']), $failures);
 
-$invalid = trim(runChild($dir, 'not-a-real-token'));
+$invalid = trim(geocamRunBacked($dir, fn() => runChild($dir, 'not-a-real-token')));
 echo "invalid session:\n";
 check('invalid session is rejected', $invalid === 'invalidSession', $failures);
 

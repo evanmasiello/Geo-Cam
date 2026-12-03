@@ -1,7 +1,9 @@
 <?php
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
-    $posts = json_decode(file_get_contents("../posts/posts.json"));
-    $users = json_decode(file_get_contents("users.json"));
+    $posts = Store::all('posts');
+    $users = Store::all('users');
     
     $postTotal = count($posts);
     $usersTotal = count($users);

@@ -1,15 +1,17 @@
 <?php
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
 
 $response = 0;
 
-if(isset($_POST["session"]) and file_exists("sessions.json")) { 
+if(isset($_POST["session"]) and Store::has('sessions')) {
 
     $session = $_POST["session"];
     
-    $sessions = json_decode(file_get_contents("sessions.json"));
+    $sessions = Store::all('sessions');
     
     $sessionHash = hash("sha256", $session, false);
         
@@ -23,7 +25,7 @@ if(isset($_POST["session"]) and file_exists("sessions.json")) {
         if ($sessionHash == $sessions[$r]->key && (time() - intval($sessions[$r]->time)) < 7776000) {
             $uID = $sessions[$r]->userId;
             
-            $users = json_decode(file_get_contents("users.json"));
+            $users = Store::all('users');
     
             for ($m=0; $m < count($users); $m++) {
                 if ($users[$m]->id == $uID) {
@@ -42,7 +44,7 @@ if(isset($_POST["session"]) and file_exists("sessions.json")) {
         
         $responseArr = [];
         
-        $users = json_decode(file_get_contents("users.json"));
+        $users = Store::all('users');
         
         //$uID
         

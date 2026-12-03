@@ -16,11 +16,15 @@ jobs:
   # ---------------------------------------------------------------------
   lint:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php-version: ['8.0', '8.1']
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.1'
+          php-version: ${{ matrix.php-version }}
+          extensions: pdo_sqlite, sqlite3, gd
       - uses: actions/setup-node@v5
         with:
           node-version: '20'
@@ -144,7 +148,7 @@ jobs:
             *) echo "::error::FTP_REMOTE_DIR must start and end with '/' (use / for a jailed FTP account)"; exit 1 ;;
           esac
 
-          mkdir -p backup/php backup/posts
+          mkdir -p backup/php backup/posts backup/php/db
 
           # Files that MUST exist. A failure here aborts the deploy.
           required="php/users.json posts/posts.json"
@@ -176,6 +180,57 @@ jobs:
 
           echo "--- backup contents ---"
           find backup -type f -exec ls -l {} +
+
+      - name: Snapshot the SQLite database (required once it is live)
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR || vars.FTP_REMOTE_DIR }}
+        run: |
+          set -euo pipefail
+          [ -n "${REMOTE_DIR:-}" ] || REMOTE_DIR=/
+          fetch() {
+            curl --ssl-reqd --fail --silent --show-error \
+                 --user "$FTP_USERNAME:$FTP_PASSWORD" \
+                 "ftp://$FTP_SERVER${REMOTE_DIR}$1" -o "$2"
+          }
+          mkdir -p backup/php/db
+          # The backend flag decides whether a database must exist. Before the
+          # cutover it is absent and there is nothing to snapshot.
+          if fetch php/db/backend backup/php/db/backend.txt 2>/dev/null; then
+            backend="$(tr -d '\r\n' < backup/php/db/backend.txt)"
+          else
+            backend="json"
+          fi
+          if [ "$backend" != "sqlite" ]; then
+            echo "backend is $backend; no database snapshot required"
+            exit 0
+          fi
+          # Writers can change the file mid-download, so take two copies and
+          # accept one only when they are byte-identical.
+          for attempt in 1 2 3; do
+            fetch php/db/geocam.sqlite backup/php/db/a.sqlite
+            fetch php/db/geocam.sqlite backup/php/db/b.sqlite
+            if cmp -s backup/php/db/a.sqlite backup/php/db/b.sqlite; then
+              mv backup/php/db/a.sqlite backup/php/db/geocam.sqlite
+              rm -f backup/php/db/b.sqlite
+              python3 - <<'PY'
+          import sqlite3
+          c = sqlite3.connect('backup/php/db/geocam.sqlite')
+          result = c.execute('PRAGMA integrity_check').fetchone()[0]
+          if result != 'ok':
+              raise SystemExit('database snapshot failed integrity_check: ' + result)
+          for table in ['c_users', 'c_posts', 'c_sessions']:
+              print(table, c.execute('SELECT COUNT(*) FROM ' + table).fetchone()[0])
+          PY
+              echo "database snapshot stable and intact"
+              exit 0
+            fi
+            echo "snapshot changed during download (attempt $attempt); retrying"
+          done
+          echo "::error::could not take a stable database snapshot"
+          exit 1
 
       - name: Sanity-check the backup
         run: |

@@ -1,41 +1,24 @@
 <?php
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
 require_once __DIR__ . "/passwordHelpers.php";
 
 require_once __DIR__ . "/sessionHelpers.php";
 
 
-function shutdown()
-{
-    global $weOpened, $statusFile;
-    if ($weOpened) file_put_contents($statusFile, "CLOSED");
-}
 
-$weOpened = false;
 
-register_shutdown_function('shutdown');
 
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_POST["pass"]) and (strlen($_POST["uname"]) > 0) and (strlen($_POST["pass"]) > 0)) {
     
-        $statusFile = "status.txt";
     
-        $dataStatus = file_get_contents($statusFile);
     
-        $lockWaitStart = time();
-        while ($dataStatus == "OPEN") {
-            // The holder died without releasing: normal hold time is
-            // milliseconds, so treat a lock this old as stale and proceed.
-            if (time() - $lockWaitStart >= 10) break;
-            sleep(2);
-            $dataStatus = file_get_contents($statusFile);
-        }
         
-        file_put_contents($statusFile, "OPEN");
         
-        $weOpened = true;
         
         $nameUsers = "users";
         $file_nameUsers = $nameUsers . '.json';
@@ -48,9 +31,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
         
         $userIsLegit = false;
         $usersNeedUpgrade = false;
-        if (file_exists($locationUsers)) {
+        if (Store::has('users')) {
             
-            $jsonDataUsers = file_get_contents($locationUsers);
+            $jsonDataUsers = json_encode(Store::all('users'));
             
             $jsonArrayUsers = json_decode($jsonDataUsers);
             
@@ -70,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
         
         if ($userIsLegit and $usersNeedUpgrade) {
             // Best effort: if this write fails the legacy hash still verifies.
-            file_put_contents($locationUsers, json_encode($jsonArrayUsers));
+            Store::save('users', $jsonArrayUsers);
         }
 
         if ($userIsLegit) {
@@ -82,9 +65,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
            
             $locationSesh = $file_nameSesh;
             
-            if (file_exists($locationSesh)) {
+            if (Store::has('sessions')) {
                 
-                $jsonDataSesh = file_get_contents($locationSesh);
+                $jsonDataSesh = json_encode(Store::all('sessions'));
                 
                 $jsonArraySesh = json_decode($jsonDataSesh);
                 $jsonArraySesh = pruneExpiredSessions(is_array($jsonArraySesh) ? $jsonArraySesh : []);
@@ -119,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
             // encode array to json
             $jsonSesh = json_encode($jsonArraySesh);
             
-            if (file_put_contents($locationSesh, $jsonSesh)) {
+            if (Store::save('sessions', json_decode($jsonSesh))) {
                 echo $session;
             } else {
                 echo "bad";
@@ -127,7 +110,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
         
         }
         
-        file_put_contents($statusFile, "CLOSED");
         
 } else {
     echo "bad";

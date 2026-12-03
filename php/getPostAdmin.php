@@ -1,14 +1,16 @@
 <?php
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
 
-if(is_numeric($_POST["lat"] ?? null) and is_numeric($_POST["long"] ?? null) and isset($_POST["session"]) and file_exists("sessions.json")){
+if(is_numeric($_POST["lat"] ?? null) and is_numeric($_POST["long"] ?? null) and isset($_POST["session"]) and Store::has('sessions')){
 //if (false) {
 
     $session = $_POST["session"];
     
-    $sessions = json_decode(file_get_contents("sessions.json"));
+    $sessions = Store::all('sessions');
     
     $sessionHash = hash("sha256", $session, false);
     
@@ -20,7 +22,7 @@ if(is_numeric($_POST["lat"] ?? null) and is_numeric($_POST["long"] ?? null) and 
         if ($sessionHash == $sessions[$r]->key && (time() - intval($sessions[$r]->time)) < 7776000) {
             $uID = $sessions[$r]->userId;
             
-            $users = json_decode(file_get_contents("users.json"));
+            $users = Store::all('users');
     
             for ($m=0; $m < count($users); $m++) {
                 if ($users[$m]->id == $uID) {
@@ -52,7 +54,7 @@ if ($validSession) {
 $latPost = $_POST["lat"];
 $longPost = $_POST["long"];
     
-$postData = file_get_contents("../posts/posts.json");
+$postData = json_encode(Store::all('posts'));
 
 //echo $postData;
 
@@ -61,7 +63,7 @@ $finalPosts = array();
 
 $finalPostCount = 0;
 
-$users = json_decode(file_get_contents("users.json"));
+$users = Store::all('users');
 
 $userNameById = [];
 if (is_array($users)) {

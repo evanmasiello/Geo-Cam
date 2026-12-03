@@ -1,6 +1,8 @@
 <?php
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
 
 if(is_numeric($_POST["lat"] ?? null) and is_numeric($_POST["long"] ?? null)){
@@ -9,7 +11,7 @@ if(is_numeric($_POST["lat"] ?? null) and is_numeric($_POST["long"] ?? null)){
 $latPost = $_POST["lat"];
 $longPost = $_POST["long"];
     
-$postData = file_get_contents("../posts/posts.json");
+$postData = json_encode(Store::all('posts'));
 
 //echo $postData;
 
@@ -22,7 +24,7 @@ $postUsers = array();
 
 //foreach ($posts as $post) {
 
-$users = json_decode(file_get_contents("users.json"));
+$users = Store::all('users');
 
 $userNameById = [];
 if (is_array($users)) {

@@ -1,13 +1,15 @@
 <?php
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
 
-if(isset($_POST["session"]) and file_exists("sessions.json")) { 
+if(isset($_POST["session"]) and Store::has('sessions')) {
     
     $session = $_POST["session"];
     
-    $sessions = json_decode(file_get_contents("sessions.json"));
+    $sessions = Store::all('sessions');
     
     $sessionHash = hash("sha256", $session, false);
     
@@ -17,7 +19,7 @@ if(isset($_POST["session"]) and file_exists("sessions.json")) {
         if ($sessionHash == $sessions[$r]->key && (time() - intval($sessions[$r]->time)) < 7776000) {
             $uID = $sessions[$r]->userId;
             
-            $users = json_decode(file_get_contents("users.json"));
+            $users = Store::all('users');
     
             for ($m=0; $m < count($users); $m++) {
                 if ($users[$m]->id == $uID) {
@@ -44,9 +46,9 @@ if(isset($_POST["session"]) and file_exists("sessions.json")) {
        
         $locationMail = $file_nameMail;
         
-        if (file_exists($locationMail)) {
+        if (Store::has('mailKeys')) {
             
-            $jsonDataMail = file_get_contents($locationMail);
+            $jsonDataMail = json_encode(Store::all('mailKeys'));
             
             $jsonArrayMail = json_decode($jsonDataMail);
             
@@ -86,7 +88,7 @@ if(isset($_POST["session"]) and file_exists("sessions.json")) {
         // encode array to json
         $jsonMail = json_encode($jsonArrayMail);
         
-        if (file_put_contents($locationMail, $jsonMail) and mail($to_email, $subject, $body, $headers)) {
+        if (Store::save('mailKeys', json_decode($jsonMail)) and mail($to_email, $subject, $body, $headers)) {
             $response = 1;
         } else {
             $response = "mailSend";

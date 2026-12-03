@@ -1,10 +1,12 @@
 <?php
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
 if (isset($_POST["lat"]) and isset($_POST["long"]) and !is_null($_POST["lat"]) and !is_null($_POST["long"])) {
     $latPost = $_POST["lat"];
     $longPost = $_POST["long"];
 
-    $postData = file_get_contents("../posts/posts.json");
+    $postData = json_encode(Store::all('posts'));
 
     //echo $postData;
 
@@ -13,7 +15,7 @@ if (isset($_POST["lat"]) and isset($_POST["long"]) and !is_null($_POST["lat"]) a
 
     $finalPostCount = 0;
 
-    $users = json_decode(file_get_contents("users.json"));
+    $users = Store::all('users');
 
     $userNameById = [];
     if (is_array($users)) {

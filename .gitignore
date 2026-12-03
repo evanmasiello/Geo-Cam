@@ -21,3 +21,6 @@ logs/
 .ftp-deploy-sync-state.json
 
 .DS_Store
+
+# SQLite store (runtime, never committed)
+php/db/

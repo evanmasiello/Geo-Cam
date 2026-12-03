@@ -1,5 +1,8 @@
 # RFC: Replace unsalted SHA-256 passwords with password_hash()
 
+> **Status as of 2026-12-03: IMPLEMENTED.**
+> New and changed passwords use `password_hash()` (bcrypt). Legacy SHA-256 hashes still verify through `php/passwordHelpers.php` and are upgraded to bcrypt at sign-in. Accounts that never sign in again keep their legacy hash until they do. Kept below as the original proposal.
+>
 > **Status as of 2026-08-21 (code at `0914871`): OPEN - unchanged.**
 > Verified against the current code: `password_hash` / `password_verify` appear nowhere, and passwords are still unsalted SHA-256. Every defect described here is live.
 > Line references below were re-verified against that commit.

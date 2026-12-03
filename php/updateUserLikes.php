@@ -1,46 +1,29 @@
 <?php
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
 
-function shutdown()
-{
-    global $weOpened, $statusFile;
-    if ($weOpened) file_put_contents($statusFile, "CLOSED");
-}
-
-$weOpened = false;
-
-register_shutdown_function('shutdown');
 
 
-$statusFile = "status.txt";
+
+
     
-$dataStatus = file_get_contents($statusFile);
     
-$lockWaitStart = time();
-while ($dataStatus == "OPEN") {
-    // The holder died without releasing: normal hold time is
-    // milliseconds, so treat a lock this old as stale and proceed.
-    if (time() - $lockWaitStart >= 10) break;
-    sleep(2);
-    $dataStatus = file_get_contents($statusFile);
-}
     
-file_put_contents($statusFile, "OPEN");
 
-$weOpened = true;
 
 $filename = "users.json";
 
-if(isset($_POST["likes"]) and file_exists($filename) and isset($_POST["session"]) and file_exists("sessions.json")){
+if(isset($_POST["likes"]) and Store::has('users') and isset($_POST["session"]) and Store::has('sessions')){
     
     $likes = $_POST["likes"];
-    $users = json_decode(file_get_contents($filename));
+    $users = Store::all('users');
     
     $session = $_POST["session"];
     
-    $sessions = json_decode(file_get_contents("sessions.json"));
+    $sessions = Store::all('sessions');
     
     $sessions = array_values($sessions);
     
@@ -73,7 +56,7 @@ if(isset($_POST["likes"]) and file_exists($filename) and isset($_POST["session"]
 
         if ($response == 1) {
             $json = json_encode($users);
-            file_put_contents($filename, $json); //generate json file
+            Store::save('users', json_decode($json)); //generate json file
         }
     } else {
         $response = 0;
@@ -83,6 +66,5 @@ if(isset($_POST["likes"]) and file_exists($filename) and isset($_POST["session"]
     
 }
 
-file_put_contents($statusFile, "CLOSED");
 
 ?>

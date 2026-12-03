@@ -1,17 +1,12 @@
 <?php
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
 
-function shutdown()
-{
-    global $weOpened, $statusFile;
-    if ($weOpened) file_put_contents($statusFile, "CLOSED");
-}
 
-$weOpened = false;
 
-register_shutdown_function('shutdown');
 
 
 // check if file is able to be written to
@@ -95,22 +90,10 @@ if(($hasFileUpload or isset($_POST["image"])) and isset($_POST["lat"]) and isset
         exit;
     }
 
-    $statusFile = "status.txt";
     
-    $dataStatus = file_get_contents($statusFile);
     
-    $lockWaitStart = time();
-    while ($dataStatus == "OPEN") {
-        // The holder died without releasing: normal hold time is
-        // milliseconds, so treat a lock this old as stale and proceed.
-        if (time() - $lockWaitStart >= 10) break;
-        sleep(1);
-        $dataStatus = file_get_contents($statusFile);
-    }
     
-    $weOpened = true;
     
-    file_put_contents($statusFile, "OPEN");
     
     try {
     
@@ -118,7 +101,7 @@ if(($hasFileUpload or isset($_POST["image"])) and isset($_POST["lat"]) and isset
 
     $session = $_POST["session"];
     
-    $sessions = json_decode(file_get_contents("sessions.json"));
+    $sessions = Store::all('sessions');
     
     $sessionHash = hash("sha256", $session, false);
     
@@ -131,7 +114,7 @@ if(($hasFileUpload or isset($_POST["image"])) and isset($_POST["lat"]) and isset
         if ($sessionHash == $sessions[$r]->key && (time() - intval($sessions[$r]->time)) < 7776000) {
             $uID = $sessions[$r]->userId;
             
-            $users = json_decode(file_get_contents("users.json"));
+            $users = Store::all('users');
     
             for ($m=0; $m < count($users); $m++) {
                 if ($users[$m]->id == $uID) {
@@ -170,7 +153,7 @@ if(($hasFileUpload or isset($_POST["image"])) and isset($_POST["lat"]) and isset
        $latPost = $_POST['lat'];
        $longPost = $_POST['long'];
        
-       $jsonData = file_get_contents("../posts/posts.json");
+       $jsonData = json_encode(Store::all('posts'));
     
        $jsonArray = json_decode($jsonData);
        
@@ -225,14 +208,14 @@ if(($hasFileUpload or isset($_POST["image"])) and isset($_POST["lat"]) and isset
         // encode array to json
         $json = json_encode($posts);
 
-        if ($json === false || file_put_contents($filenameJson, $json) === false) {
+        if ($json === false || Store::save('posts', json_decode($json)) === false) {
             @unlink($location);
             throw new RuntimeException("could not write " . $filenameJson);
         }
         
         $users[$userIDgood]->postCount++;
        
-        if (file_put_contents("users.json", json_encode($users)) === false) {
+        if (Store::save('users', $users) === false) {
             // The post itself is saved; a failed counter update must not
             // report the whole upload as failed.
             error_log("createJsonPost: could not update users.json postCount");
@@ -245,8 +228,6 @@ if(($hasFileUpload or isset($_POST["image"])) and isset($_POST["lat"]) and isset
     echo $response;
     
 // change status file so that data is write able
-   file_put_contents($statusFile, "CLOSED");
-   $weOpened = false;
    
    // The post is already saved. Notification and logging are best-effort and
    // run after the lock is released so a slow webhook cannot delay uploads.
@@ -287,8 +268,6 @@ if(($hasFileUpload or isset($_POST["image"])) and isset($_POST["lat"]) and isset
        // Never fail silently: an empty 200 is indistinguishable from a hang
        // on the client, and hides disk-full / GD / write errors completely.
        error_log("createJsonPost: " . $e->getMessage());
-       file_put_contents($statusFile, "CLOSED");
-       $weOpened = false;
        echo "uploadError";
     }
    
@@ -330,77 +309,7 @@ function binarySearch(Array $arr, $x)
 	return false;
 }
 
-function ordinal($number) {
-    $ends = array('th','st','nd','rd','th','th','th','th','th','th');
-    if ((($number % 100) >= 11) && (($number%100) <= 13))
-        return $number. 'th';
-    else
-        return $number. $ends[$number % 10];
-}
 
-function sendMessage($msg) {
-if (!file_exists("discord.txt")) return;
 
-$webhookurl = trim(file_get_contents("discord.txt"));
-
-if ($webhookurl === "") return;
-
-$timestamp = date("c", strtotime("now"));
-$json_data = json_encode([
-    "content" => $msg,
-    "tts" => false,
-], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
-$ch = curl_init( $webhookurl );
-if ($ch === false) return;
-
-curl_setopt( $ch, CURLOPT_HTTPHEADER, array('Content-type: application/json'));
-curl_setopt( $ch, CURLOPT_POST, 1);
-curl_setopt( $ch, CURLOPT_POSTFIELDS, $json_data);
-curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 1);
-curl_setopt( $ch, CURLOPT_HEADER, 0);
-curl_setopt( $ch, CURLOPT_RETURNTRANSFER, 1);
-// A dead webhook must not pin a PHP worker (and the upload response).
-curl_setopt( $ch, CURLOPT_CONNECTTIMEOUT, 3);
-curl_setopt( $ch, CURLOPT_TIMEOUT, 5);
-curl_setopt( $ch, CURLOPT_NOSIGNAL, 1);
-$response = curl_exec( $ch );
-curl_close( $ch );
-}
-
-function logAction($msgLog) {
-    $timeLog = strval(round(microtime(true)));
-    
-    $dateLog = gmdate("Y-m-d", $timeLog);
-    
-    $logFile = "../logs/log" . $dateLog . ".txt";
-    
-    $statusFileLog = "../logs/logStatus.txt";
-    
-    $dataStatusLog = file_get_contents($statusFileLog);
-    
-    $lockWaitStartLog = time();
-    while ($dataStatusLog == "OPEN") {
-        // A stale log lock must not stall a write while status.txt is held.
-        if (time() - $lockWaitStartLog >= 10) break;
-        sleep(1);
-        $dataStatusLog = file_get_contents($statusFileLog);
-    }
-    
-    file_put_contents($statusFileLog, "OPEN");
-    
-    try {
-        if (file_exists($logFile)) {
-            $logContents = file_get_contents($logFile);
-            $logContents = $logContents . "\n" . $timeLog . " " . $msgLog;
-        }  else {
-            $logContents = $timeLog . " " . $msgLog;
-        }
-        
-        file_put_contents($logFile, $logContents);    
-        chmod($logFile, 0640);
-    } finally {
-        file_put_contents($statusFileLog, "CLOSED");
-    }
-}
 
 ?>

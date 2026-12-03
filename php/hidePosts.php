@@ -1,9 +1,11 @@
 <?php
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
 
-$posts = json_decode(file_get_contents("../posts/posts.json"));
+$posts = Store::all('posts');
 
 for ($i=0; $i < count($posts); $i++) {
     if ($posts[$i]->hidden == true) {

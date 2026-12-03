@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
     $lat = $_GET["lat"];
     $long = $_GET["long"];
     

@@ -1,48 +1,31 @@
 <?php
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
 require_once __DIR__ . "/passwordHelpers.php";
 
     
-function shutdown()
-{
-    global $weOpened, $statusFile;
-    if ($weOpened) file_put_contents($statusFile, "CLOSED");
-}
 
-$weOpened = false;
 
-register_shutdown_function('shutdown');
 
 if (isset($_GET["key"]) and (strlen($_GET["key"]) > 0)) {
     $key = $_GET["key"];
     
-    $statusFile = "status.txt";
     
-    $dataStatus = file_get_contents($statusFile);
     
-    $lockWaitStart = time();
-    while ($dataStatus == "OPEN") {
-        // The holder died without releasing: normal hold time is
-        // milliseconds, so treat a lock this old as stale and proceed.
-        if (time() - $lockWaitStart >= 10) break;
-        sleep(2);
-        $dataStatus = file_get_contents($statusFile);
-    }
     
-    file_put_contents($statusFile, "OPEN");
     
-    $weOpened = true;
     
     $nameMail = "forgotKeys";
     $file_nameMail = $nameMail . '.json';
        
     $locationMail = $file_nameMail;
     
-    if (file_exists($locationMail)) {
+    if (Store::has('forgotKeys')) {
         
-        $mailArr = json_decode(file_get_contents($locationMail));
+        $mailArr = Store::all('forgotKeys');
         
         $keyHash = hash("sha256", $key, false);
         
@@ -73,8 +56,8 @@ if (isset($_GET["key"]) and (strlen($_GET["key"]) > 0)) {
             
             $userFile = "users.json";
             
-            if (file_exists($userFile)) {
-                $userArr = json_decode(file_get_contents($userFile));
+            if (Store::has('users')) {
+                $userArr = Store::all('users');
                 
                 for ($i=0; $i < count($userArr); $i ++) {
                     if ($userArr[$i]->id == $userID) $userArr[$i]->pass = hashPassword($tempPass);
@@ -84,7 +67,7 @@ if (isset($_GET["key"]) and (strlen($_GET["key"]) > 0)) {
                 echo "<h2 style='text-align:center;'>temporary password failed, please request another email</h2>";
             }
             
-            if ($userID !== null and file_put_contents($userFile, json_encode($userArr))) {
+            if ($userID !== null and Store::save('users', $userArr)) {
                 echo "<h2 style='text-align:center;'>Your temporary password is: \"$tempPass\", please reset your password once you are able to access your account</h2>";
                 
                 unset($mailArr[$keyID]);
@@ -98,7 +81,7 @@ if (isset($_GET["key"]) and (strlen($_GET["key"]) > 0)) {
                     }
                 }
                 
-                file_put_contents($locationMail, json_encode(array_values($mailArr)));
+                Store::save('forgotKeys', $mailArr);
             }
         } else {
             echo "<h2 style='text-align:center;'>temporary password failed, please request another email</h2>";
@@ -110,7 +93,6 @@ if (isset($_GET["key"]) and (strlen($_GET["key"]) > 0)) {
      
     }
     
-    file_put_contents($statusFile, "CLOSED");
 
 } else {
     echo "<h2 style='text-align:center;'>temporary password failed, please request another email</h2>";

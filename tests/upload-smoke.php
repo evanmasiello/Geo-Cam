@@ -8,6 +8,7 @@
 //
 // Usage: php tests/upload-smoke.php
 
+require_once __DIR__ . '/backend.php';
 error_reporting(E_ALL);
 ini_set('display_errors', 'stderr');
 
@@ -86,6 +87,8 @@ function makeSandbox(string $name): string
         }
     }
     copy(__DIR__ . '/../php/createJsonPost.php', $dir . '/php/createJsonPost.php');
+    copy(__DIR__ . '/../php/store.php', $dir . '/php/store.php');
+    copy(__DIR__ . '/../php/notify.php', $dir . '/php/notify.php');
     file_put_contents($dir . '/php/upload.png', base64_decode(VALID_PNG_B64));
     file_put_contents($dir . '/php/upload.jpg', base64_decode(VALID_JPEG_B64));
     return $dir;
@@ -136,7 +139,7 @@ function scenario(string $name, string $expected, callable $extra, ?callable $pr
     if ($prepare !== null) {
         $prepare($dir);
     }
-    $out = runChild($dir, $name);
+    $out = geocamRunBacked($dir, fn() => runChild($dir, $name));
     echo $name . ":\n";
     check('response is ' . $expected, $out === $expected, $failures);
     $extra($dir);

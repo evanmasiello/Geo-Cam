@@ -1,16 +1,18 @@
 <?php
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
 
-if(isset($_POST["lat"]) and isset($_POST["long"]) and isset($_POST["session"])  and file_exists("sessions.json")){
+if(isset($_POST["lat"]) and isset($_POST["long"]) and isset($_POST["session"])  and Store::has('sessions')){
 
 $latPost = $_POST["lat"];
 $longPost = $_POST["long"];
 
 $session = $_POST["session"];
 
-$sessions = json_decode(file_get_contents("sessions.json"));
+$sessions = Store::all('sessions');
 
 $sessionHash = hash("sha256", $session, false);
 
@@ -22,7 +24,7 @@ $userName = "";
         if ($sessionHash == $sessions[$r]->key && (time() - intval($sessions[$r]->time)) < 7776000) {
             $uID = $sessions[$r]->userId;
             
-            $users = json_decode(file_get_contents("users.json"));
+            $users = Store::all('users');
 
             $userNameById = [];
             if (is_array($users)) {
@@ -45,7 +47,7 @@ $userName = "";
     
 if ($validSession) {
     
-    $postData = file_get_contents("../posts/posts.json");
+    $postData = json_encode(Store::all('posts'));
     
     //echo $postData;
     
@@ -248,33 +250,4 @@ function distance(
   return $angle * $earthRadius;
 }
 
-function sendMessage($msg) {
-if (!file_exists("discord.txt")) return;
-
-$webhookurl = trim(file_get_contents("discord.txt"));
-
-if ($webhookurl === "") return;
-$timestamp = date("c", strtotime("now"));
-$json_data = json_encode([
-    "content" => $msg,
-    "tts" => false,
-], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
-$ch = curl_init( $webhookurl );
-
-if ($ch === false) return;
-curl_setopt( $ch, CURLOPT_HTTPHEADER, array('Content-type: application/json'));
-curl_setopt( $ch, CURLOPT_POST, 1);
-curl_setopt( $ch, CURLOPT_POSTFIELDS, $json_data);
-curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 1);
-curl_setopt( $ch, CURLOPT_HEADER, 0);
-curl_setopt( $ch, CURLOPT_RETURNTRANSFER, 1);
-
-// A dead webhook must not pin a PHP worker (and the response).
-curl_setopt( $ch, CURLOPT_CONNECTTIMEOUT, 3);
-curl_setopt( $ch, CURLOPT_TIMEOUT, 5);
-curl_setopt( $ch, CURLOPT_NOSIGNAL, 1);
-
-$response = curl_exec( $ch );
-curl_close( $ch );
-}
 ?>

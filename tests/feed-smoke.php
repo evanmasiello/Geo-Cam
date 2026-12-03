@@ -3,6 +3,7 @@
 // and getPostsComments.php (comment panel). Both run in a throwaway directory
 // against fixture JSON, so the username mapping is exercised without a server.
 
+require_once __DIR__ . '/backend.php';
 error_reporting(E_ALL);
 ini_set('display_errors', 'stderr');
 
@@ -32,6 +33,8 @@ function makeSandbox(string $name): string
     }
     copy(__DIR__ . '/../php/newGetPost.php', $dir . '/php/newGetPost.php');
     copy(__DIR__ . '/../php/getPostsComments.php', $dir . '/php/getPostsComments.php');
+    copy(__DIR__ . '/../php/store.php', $dir . '/php/store.php');
+    copy(__DIR__ . '/../php/notify.php', $dir . '/php/notify.php');
     return $dir;
 }
 
@@ -81,7 +84,7 @@ function check(string $label, bool $ok, int &$failures): void
 $dir = makeSandbox('feed');
 writeFixtures($dir);
 
-$feed = json_decode(runChild($dir, 'feed'), true);
+$feed = json_decode(geocamRunBacked($dir, fn() => runChild($dir, 'feed')), true);
 echo "feed:\n";
 check('feed is a JSON array', is_array($feed), $failures);
 
@@ -101,7 +104,7 @@ $postComments = json_decode($byId[1]['comments'] ?? '[]', true);
 check('comment userName resolves to bob', is_array($postComments) && ($postComments[0]['userName'] ?? null) === 'bob', $failures);
 check('hidden comment not counted', (int)($byId[1]['commentCount'] ?? -1) === 1, $failures);
 
-$comments = json_decode(runChild($dir, 'comments'), true);
+$comments = json_decode(geocamRunBacked($dir, fn() => runChild($dir, 'comments')), true);
 echo "comments:\n";
 check('comments endpoint returns a JSON array', is_array($comments), $failures);
 check('comments endpoint resolves userName', is_array($comments) && ($comments[0]['userName'] ?? null) === 'bob', $failures);

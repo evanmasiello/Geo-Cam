@@ -1,25 +1,20 @@
 <?php
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
 require_once __DIR__ . "/passwordHelpers.php";
 
 require_once __DIR__ . "/sessionHelpers.php";
 
 
-function shutdown()
-{
-    global $weOpened, $statusFile;
-    if ($weOpened) file_put_contents($statusFile, "CLOSED");
-}
 
-$weOpened = false;
 
-register_shutdown_function('shutdown');
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_POST["pass"]) and isset($_POST["email"]) and (strlen($_POST["uname"]) > 0) and (strlen($_POST["pass"]) > 0) and (strlen($_POST["email"]) > 0)) {
     
-    $blockedWords = json_decode(file_get_contents("blockedWords.json"));
+    $blockedWords = Store::all('blockedWords');
     
     $containsBlocked = false;
     
@@ -46,24 +41,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
         $response = "containsBadChars";
     } else {
     
-        $statusFile = "status.txt";
     
-        $dataStatus = file_get_contents($statusFile);
     
-        $lockWaitStart = time();
-        while ($dataStatus == "OPEN") {
-            // The holder died without releasing: normal hold time is
-            // milliseconds, so treat a lock this old as stale and proceed.
-            if (time() - $lockWaitStart >= 10) break;
-            sleep(1);
-            $dataStatus = file_get_contents($statusFile);
-        }
         
-        file_put_contents($statusFile, "OPEN");
         
         try {
         
-        $weOpened = true;
         
         $nameUsers = "users";
         $file_nameUsers = $nameUsers . '.json';
@@ -76,9 +59,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
         
         $time = strval(round(microtime(true)));
         
-        if (file_exists($locationUsers)) {
+        if (Store::has('users')) {
             
-            $jsonDataUsers = file_get_contents($locationUsers);
+            $jsonDataUsers = json_encode(Store::all('users'));
             
             $jsonArrayUsers = json_decode($jsonDataUsers);
             
@@ -159,9 +142,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
        
         $locationMail = $file_nameMail;
         
-        if (file_exists($locationMail)) {
+        if (Store::has('mailKeys')) {
             
-            $jsonDataMail = file_get_contents($locationMail);
+            $jsonDataMail = json_encode(Store::all('mailKeys'));
             
             $jsonArrayMail = json_decode($jsonDataMail);
             
@@ -208,9 +191,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
            
         $locationSesh = $file_nameSesh;
             
-        if (file_exists($locationSesh)) {
+        if (Store::has('sessions')) {
                 
-            $jsonDataSesh = file_get_contents($locationSesh);
+            $jsonDataSesh = json_encode(Store::all('sessions'));
                 
             $jsonArraySesh = json_decode($jsonDataSesh);
             $jsonArraySesh = pruneExpiredSessions(is_array($jsonArraySesh) ? $jsonArraySesh : []);
@@ -238,9 +221,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
         // encode array to json
         $jsonSesh = json_encode($jsonArraySesh);
         if ($emailValid) {
-            if ($userNotExists and file_put_contents($locationUsers, $jsonUsers)) {
-                if (file_put_contents($locationMail, $jsonMail) and mail($to_email, $subject, $body, $headers)) {
-                    if (file_put_contents($locationSesh, $jsonSesh)) {
+            if ($userNotExists and Store::save('users', json_decode($jsonUsers))) {
+                if (Store::save('mailKeys', json_decode($jsonMail)) and mail($to_email, $subject, $body, $headers)) {
+                    if (Store::save('sessions', json_decode($jsonSesh))) {
                         $response = $session;
                         sendMessage("Oh yeah! $uname just made their account!");
                         logAction($uname . " (user id " . $userID . ") made their account");
@@ -257,10 +240,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
         
     } catch (Throwable $e) {
        //echo 'And my error is: ' . $e->getMessage();
-       file_put_contents($statusFile, "CLOSED");
     }
         
-        file_put_contents($statusFile, "CLOSED");
     }    
 
 } else {
@@ -269,67 +250,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["uname"]) and isset($_
 
 echo $response;
 
-function sendMessage($msg) {
-if (!file_exists("discord.txt")) return;
 
-$webhookurl = trim(file_get_contents("discord.txt"));
-
-if ($webhookurl === "") return;
-$timestamp = date("c", strtotime("now"));
-$json_data = json_encode([
-    "content" => $msg,
-    "tts" => false,
-], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
-$ch = curl_init( $webhookurl );
-
-if ($ch === false) return;
-curl_setopt( $ch, CURLOPT_HTTPHEADER, array('Content-type: application/json'));
-curl_setopt( $ch, CURLOPT_POST, 1);
-curl_setopt( $ch, CURLOPT_POSTFIELDS, $json_data);
-curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 1);
-curl_setopt( $ch, CURLOPT_HEADER, 0);
-curl_setopt( $ch, CURLOPT_RETURNTRANSFER, 1);
-
-// A dead webhook must not pin a PHP worker (and the response).
-curl_setopt( $ch, CURLOPT_CONNECTTIMEOUT, 3);
-curl_setopt( $ch, CURLOPT_TIMEOUT, 5);
-curl_setopt( $ch, CURLOPT_NOSIGNAL, 1);
-
-$response = curl_exec( $ch );
-curl_close( $ch );
-}
-
-function logAction($msgLog) {
-    $timeLog = strval(round(microtime(true)));
-    
-    $dateLog = gmdate("Y-m-d", $timeLog);
-    
-    $logFile = "../logs/log" . $dateLog . ".txt";
-    
-    $statusFileLog = "../logs/logStatus.txt";
-    
-    $dataStatusLog = file_get_contents($statusFileLog);
-    
-    $lockWaitStartLog = time();
-    while ($dataStatusLog == "OPEN") {
-        // A stale log lock must not stall a write while status.txt is held.
-        if (time() - $lockWaitStartLog >= 10) break;
-        sleep(1);
-        $dataStatusLog = file_get_contents($statusFileLog);
-    }
-    
-    file_put_contents($statusFileLog, "OPEN");
-    
-    if (file_exists($logFile)) {
-        $logContents = file_get_contents($logFile);
-        $logContents = $logContents . "\n" . $timeLog . " " . $msgLog;
-    }  else {
-        $logContents = $timeLog . " " . $msgLog;
-    }
-    
-    file_put_contents($logFile, $logContents);    
-    chmod($logFile, 0640);
-    file_put_contents($statusFileLog, "CLOSED");
-}
 
 ?>

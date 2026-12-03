@@ -1,39 +1,22 @@
 <?php
 header("Access-Control-Allow-Origin: https://geocam.app");
 header("Access-Control-Allow-Credentials: true");
+require_once __DIR__ . "/store.php";
+require_once __DIR__ . "/notify.php";
 
 
-function shutdown()
-{
-    global $weOpened, $statusFile;
-    if ($weOpened) file_put_contents($statusFile, "CLOSED");
-}
 
-$weOpened = false;
 
-register_shutdown_function('shutdown');
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["email"]) and (strlen($_POST["email"]) > 0)) {
     
-    $statusFile = "status.txt";
     
-    $dataStatus = file_get_contents($statusFile);
     
-    $lockWaitStart = time();
-    while ($dataStatus == "OPEN") {
-        // The holder died without releasing: normal hold time is
-        // milliseconds, so treat a lock this old as stale and proceed.
-        if (time() - $lockWaitStart >= 10) break;
-        sleep(2);
-        $dataStatus = file_get_contents($statusFile);
-    }
     
     // Actually take the lock. This script writes forgotKeys.json, and
     // previously only ever released a lock it never held, freeing a lock
     // another writer was holding and letting the two interleave.
-    file_put_contents($statusFile, "OPEN");
     
-    $weOpened = true;
         
         $nameUsers = "users";
         $file_nameUsers = $nameUsers . '.json';
@@ -45,9 +28,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["email"]) and (strlen(
         
         $time = strval(round(microtime(true)));
         
-        if (file_exists($locationUsers)) {
+        if (Store::has('users')) {
             
-            $jsonDataUsers = file_get_contents($locationUsers);
+            $jsonDataUsers = json_encode(Store::all('users'));
             
             $jsonArrayUsers = json_decode($jsonDataUsers);
             
@@ -99,9 +82,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["email"]) and (strlen(
            
             $locationMail = $file_nameMail;
             
-            if (file_exists($locationMail)) {
+            if (Store::has('forgotKeys')) {
                 
-                $jsonDataMail = file_get_contents($locationMail);
+                $jsonDataMail = json_encode(Store::all('forgotKeys'));
                 
                 $jsonArrayMail = json_decode($jsonDataMail);
                 
@@ -148,7 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["email"]) and (strlen(
             $jsonMail = json_encode(array_values($jsonArrayMail));
                 
             if ($userIsValid) {
-                if (file_put_contents($locationMail, $jsonMail) and mail($to_email, $subject, $body, $headers)) {
+                if (Store::save('forgotKeys', json_decode($jsonMail)) and mail($to_email, $subject, $body, $headers)) {
                     $response = 1;
                 } else {
                     $response = "badLogin";
@@ -159,7 +142,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' and isset($_POST["email"]) and (strlen(
             
         }
         
-    file_put_contents($statusFile, "CLOSED");
 
 } else {
     $response = ""; //bad post";

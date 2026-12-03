@@ -5,6 +5,7 @@
 // Each endpoint runs in a fresh PHP process inside a throwaway directory with
 // fixture JSON files, because the endpoints call exit() and write to disk.
 
+require_once __DIR__ . '/backend.php';
 error_reporting(E_ALL);
 ini_set('display_errors', 'stderr');
 
@@ -58,7 +59,7 @@ function makeSandbox(string $name): string
     foreach (['php', 'posts', 'logs'] as $sub) {
         mkdir($dir . '/' . $sub, 0777, true);
     }
-    foreach (['signIn.php', 'execChangePass.php', 'sessionHelpers.php', 'passwordHelpers.php'] as $file) {
+    foreach (['signIn.php', 'execChangePass.php', 'sessionHelpers.php', 'passwordHelpers.php', 'store.php', 'notify.php'] as $file) {
         copy(__DIR__ . '/../php/' . $file, $dir . '/php/' . $file);
     }
     return $dir;
@@ -87,7 +88,7 @@ function runEndpoint(string $dir, string $endpoint, array $post): string
          . ' --child ' . escapeshellarg($endpoint)
          . ' ' . escapeshellarg(json_encode($post))
          . ' 2>/dev/null';
-    return trim((string)shell_exec($cmd));
+    return trim((string)geocamRunBacked($dir, fn() => shell_exec($cmd)));
 }
 
 function storedUser(string $dir): array
