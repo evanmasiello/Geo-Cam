@@ -1,0 +1,118 @@
+name: "Ops: SQLite import dry run"
+
+# Rehearses the SQLite import on the live JSON data. It copies the data into
+# php/db/geocam.sqlite, checks every collection against the JSON files, and
+# leaves the backend on json, so the site is unaffected. Only counts and
+# checksums are printed (the repo is public). The temporary endpoint is
+# removed in an always() step.
+
+on:
+  push:
+    branches:
+      - kilo/neat-rocket-epu
+
+jobs:
+  dryrun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Upload temporary endpoint
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR || vars.FTP_REMOTE_DIR }}
+        run: |
+          set -euo pipefail
+          [ -n "${REMOTE_DIR:-}" ] || REMOTE_DIR=/
+          TOKEN=$(openssl rand -hex 32)
+          echo "::add-mask::$TOKEN"
+          printf '%s' "$TOKEN" > "$RUNNER_TEMP/dbops-token"
+
+          cat > /tmp/dbOps.php <<'PHP'
+          <?php
+          header('Content-Type: application/json');
+          $secretFile = __DIR__ . '/dbOpsSecret.php';
+          if (!file_exists($secretFile)) {
+              http_response_code(403);
+              echo json_encode(['error' => 'disabled']);
+              exit;
+          }
+          $expected = include $secretFile;
+          $token = $_POST['token'] ?? '';
+          if (!is_string($expected) || !is_string($token) || !hash_equals($expected, $token)) {
+              http_response_code(403);
+              echo json_encode(['error' => 'forbidden']);
+              exit;
+          }
+          require __DIR__ . '/store.php';
+          try {
+              echo json_encode(Store::maintenance($_POST['action'] ?? 'status'));
+          } catch (Throwable $e) {
+              http_response_code(500);
+              echo json_encode(['error' => $e->getMessage()]);
+          }
+          PHP
+
+          cat > /tmp/dbOpsSecret.php <<PHP
+          <?php return '$TOKEN';
+          PHP
+
+          cat > /tmp/upload-dbops.lftp <<EOF
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate true
+          set net:max-retries 3
+          set cmd:fail-exit true
+          put /tmp/dbOps.php -o '${REMOTE_DIR}php/dbOps.php'
+          put /tmp/dbOpsSecret.php -o '${REMOTE_DIR}php/dbOpsSecret.php'
+          bye
+          EOF
+          lftp -u "$FTP_USERNAME" --env-password -e "source /tmp/upload-dbops.lftp" "ftp://$FTP_SERVER"
+          echo "uploaded temporary endpoint"
+
+      - name: Status before
+        run: |
+          set -euo pipefail
+          TOKEN=$(cat "$RUNNER_TEMP/dbops-token")
+          curl -sS -m 60 -X POST --data-urlencode "token=$TOKEN" --data "action=status" \
+            "https://geocam.app/php/dbOps.php" -o /tmp/status-before.json
+          cat /tmp/status-before.json; echo
+
+      - name: Rehearse the import
+        run: |
+          set -euo pipefail
+          TOKEN=$(cat "$RUNNER_TEMP/dbops-token")
+          curl -sS -m 240 -X POST --data-urlencode "token=$TOKEN" --data "action=dryrun" \
+            "https://geocam.app/php/dbOps.php" -o /tmp/dryrun.json
+          python3 -m json.tool /tmp/dryrun.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('/tmp/dryrun.json'))
+          if 'error' in d:
+              raise SystemExit('dry run failed: ' + str(d['error']))
+          bad = [k for k, v in d['verify'].items() if not v['identical']]
+          if bad:
+              raise SystemExit('collections differ from JSON: ' + ', '.join(bad))
+          print('all collections identical to the JSON source')
+          PY
+
+      - name: Remove temporary endpoint
+        if: always()
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR || vars.FTP_REMOTE_DIR }}
+        run: |
+          set -uo pipefail
+          [ -n "${REMOTE_DIR:-}" ] || REMOTE_DIR=/
+          timeout 90 lftp -u "$FTP_USERNAME" --env-password \
+            -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; rm '${REMOTE_DIR}php/dbOps.php'; rm '${REMOTE_DIR}php/dbOpsSecret.php'; bye" \
+            "ftp://$FTP_SERVER" || true
+          for f in dbOps.php dbOpsSecret.php; do
+            echo "$f after cleanup: HTTP $(curl -s -o /dev/null -m 20 -w '%{http_code}' "https://geocam.app/php/$f")"
+          done
