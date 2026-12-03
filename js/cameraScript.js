@@ -295,38 +295,6 @@ transform: scale(-1, 1); filter: FlipH;";
     }
 }
 
-function flip_image(canvas) {
-    var context = canvas.getContext('2d');
-    var imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-    var imageFlip = new ImageData(canvas.width, canvas.height);
-    var Npel = imageData.data.length / 4;
-
-    for (var kPel = 0; kPel < Npel; kPel++) {
-        var kFlip = flip_index(kPel, canvas.width, canvas.height);
-        var offset = 4 * kPel;
-        var offsetFlip = 4 * kFlip;
-        imageFlip.data[offsetFlip + 0] = imageData.data[offset + 0];
-        imageFlip.data[offsetFlip + 1] = imageData.data[offset + 1];
-        imageFlip.data[offsetFlip + 2] = imageData.data[offset + 2];
-        imageFlip.data[offsetFlip + 3] = imageData.data[offset + 3];
-    }
-
-    var canvasFlip = document.createElement('canvas');
-    canvasFlip.setAttribute('width', canvas.width);
-    canvasFlip.setAttribute('height', canvas.width);
-
-    canvasFlip.getContext('2d').putImageData(imageFlip, 0, 0);
-    return canvasFlip;
-}
-
-function flip_index(kPel, width, height) {
-    var i = Math.floor(kPel / width);
-    var j = kPel % width;
-    var jFlip = width - j - 1;
-    var kFlip = i * width + jFlip;
-    return kFlip;
-}
-
 function resetCam() {
     
     document.getElementById("loadingOverlay").style.display = "none";
@@ -780,13 +748,16 @@ function captureClick() {
     console.log("start is: " + start);
     console.log("dimensions is: " + dimensions);
     
-    //context.drawImage(player, -start, -start, dimensions, dimensions);
-    context.drawImage(player, -start, -start, dimensions, dimensions);
-    
     if (invertCamera) {
- 
-        context.drawImage(flip_image(canvas), 0, 0, defaultDist, defaultDist);
-    
+        // Mirror while drawing the frame instead of reading back 1.16M pixels
+        // in JS and compositing a second canvas (the old flip_image).
+        context.save();
+        context.translate(context.canvas.width, 0);
+        context.scale(-1, 1);
+        context.drawImage(player, -start, -start, dimensions, dimensions);
+        context.restore();
+    } else {
+        context.drawImage(player, -start, -start, dimensions, dimensions);
     }
 
     // Stop all video streams.

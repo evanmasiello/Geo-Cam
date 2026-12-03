@@ -120,8 +120,6 @@ $maxDist = 1;
 
 if ($postCount < 50 || count($postUsers) < 3) {
     
-  error_log("theres less than 50 !!");
-    
     usort($posts,function($first,$second){
         return $first->distance <=> $second->distance;
     });
@@ -213,8 +211,6 @@ if ($postCount < 50 || count($postUsers) < 3) {
 
 }
 
-error_log("user count is" . count($postUsers));
-
 if (count($finalPosts) > 0) {
 
     $timeMean = 0;
@@ -297,11 +293,6 @@ if ($finalPosts[0] != null) $finalPosts[0]->maxDist = ceil($distanceCheck);
 
 echo json_encode(array_values($finalPosts));
 
-$latPostDisplay = number_format($latPost, 2);
-$longPostDisplay = number_format($longPost, 2);
-
-sendMessage("Yay! A user just accessed the feed! from lat: " . $latPostDisplay . " long: " . $longPostDisplay . " view the place here: https://geocam.app/php/viewLocation.php?lat=$latPostDisplay&long=$longPostDisplay");
-
 } else {
     echo "noLocation";
 }
@@ -321,23 +312,5 @@ function distance(
   $angle = 2 * asin(sqrt(pow(sin($latDelta / 2), 2) +
     cos($latFrom) * cos($latTo) * pow(sin($lonDelta / 2), 2)));
   return $angle * $earthRadius;
-}
-
-function sendMessage($msg) {
-$webhookurl = file_get_contents("discord.txt");
-$timestamp = date("c", strtotime("now"));
-$json_data = json_encode([
-    "content" => $msg,
-    "tts" => false,
-], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
-$ch = curl_init( $webhookurl );
-curl_setopt( $ch, CURLOPT_HTTPHEADER, array('Content-type: application/json'));
-curl_setopt( $ch, CURLOPT_POST, 1);
-curl_setopt( $ch, CURLOPT_POSTFIELDS, $json_data);
-curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, 1);
-curl_setopt( $ch, CURLOPT_HEADER, 0);
-curl_setopt( $ch, CURLOPT_RETURNTRANSFER, 1);
-$response = curl_exec( $ch );
-curl_close( $ch );
 }
 ?>
