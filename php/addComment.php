@@ -123,7 +123,7 @@ if(isset($_POST["id"]) and isset($_POST["comment"]) and isset($_POST["session"])
                 $response = 0;
                 $validSession = false;
             } else {
-                if ($posts[$postIndex]->comments != null) {
+                if (isset($posts[$postIndex]->comments) && $posts[$postIndex]->comments != null) {
                     $commentsArr = json_decode($posts[$postIndex]->comments);
                     $newComment = Array (
                             "id" => $commentsArr[count($commentsArr) - 1]->id + 1,

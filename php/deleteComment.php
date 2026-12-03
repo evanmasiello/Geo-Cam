@@ -79,7 +79,7 @@ if(isset($_POST["id"]) and isset($_POST["commentId"]) and isset($_POST["session"
         
         for ($i=0; $i < count($posts) && !$commentFound; $i++) {
             if ($posts[$i]->id == $id) {
-                if ($posts[$i]->comments != null) {
+                if (isset($posts[$i]->comments) && $posts[$i]->comments != null) {
                     $comments = json_decode($posts[$i]->comments);
                     for ($x=0; $x < count($comments) && !$commentFound; $x++) {
                         if ($comments[$x]->id == $commentId) {

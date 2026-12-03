@@ -86,7 +86,7 @@ if(isset($_POST["id"]) and isset($_POST["commentId"]) and isset($_POST["session"
             if ($posts[$v]->id == $id) {
                 $postSave = $v;
                 
-                if ($posts[$v]->comments != null) {
+                if (isset($posts[$v]->comments) && $posts[$v]->comments != null) {
                     $commentArr = json_decode($posts[$v]->comments);
                     for ($m=0; $m < count($commentArr); $m++) {
                         if ($commentArr[$m]->id == $commentId) {

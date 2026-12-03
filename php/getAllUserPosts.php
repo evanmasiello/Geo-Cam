@@ -74,7 +74,7 @@ if ($validSession) {
             
             $commentCount = 0;
             
-            if ($posts[$i]->comments != null) {
+            if (isset($posts[$i]->comments) && $posts[$i]->comments != null) {
                 
                 $postCommArr = json_decode($posts[$i]->comments);
                 

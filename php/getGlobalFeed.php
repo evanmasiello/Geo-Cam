@@ -25,7 +25,7 @@ if (isset($_POST["lat"]) and isset($_POST["long"]) and !is_null($_POST["lat"]) a
 
             $commentCount = 0;
 
-            if ($posts[$i]->comments != null) {
+            if (isset($posts[$i]->comments) && $posts[$i]->comments != null) {
                 $postCommArr = json_decode($posts[$i]->comments);
 
                 for ($v = 0; $v < count($postCommArr); $v++) {

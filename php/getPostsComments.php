@@ -26,7 +26,7 @@ for ($i = count($posts); $i >= 0 && $notFound; $i--) {
         
         $notFound = false;
         
-        if ($posts[$i]->comments != null) {
+        if (isset($posts[$i]->comments) && $posts[$i]->comments != null) {
             $posts[$i]->commentCount = count(json_decode($posts[$i]->comments));
             
             $postCommArr = json_decode($posts[$i]->comments);
