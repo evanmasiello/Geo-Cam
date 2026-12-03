@@ -147,7 +147,7 @@
             
             feedString += "<p id='profile" + object.id + "' class='userText' onclick='showProfile(" + object.user + ")'>"+ userName + "  <i class='fa-solid fa-user'></i></p>";
 
-            feedString += "<img id='" + "img" + object.id + "' loading='lazy' decoding='async' src='./posts/" + object.image + "'> <div id='" + "cap" + object.id + "'class='caption'><div class='capLeft'><p> <span id='locationSpan'><i class='fa-solid fa-location-dot'></i> " + distanceString + "</span> <i class='fa-solid fa-calendar'></i> " + newdate + " </p></div><div class='capRight'><p> <span id='likes" + object.id + "'>" + displayNum(object.likes) + "</span> <i id='heart" + object.id + "' class='" + heartClass + " fa-heart'></i>  <i id='flag" + object.id + "' class='fa-solid " + flagClass + "'></i></p></div></div>" ;
+            feedString += "<img id='" + "img" + object.id + "' loading='lazy' decoding='async' style='aspect-ratio:1 / 1; display:block; object-fit:cover; min-height:0;' src='./posts/" + object.image + "'> <div id='" + "cap" + object.id + "'class='caption'><div class='capLeft'><p> <span id='locationSpan'><i class='fa-solid fa-location-dot'></i> " + distanceString + "</span> <i class='fa-solid fa-calendar'></i> " + newdate + " </p></div><div class='capRight'><p> <span id='likes" + object.id + "'>" + displayNum(object.likes) + "</span> <i id='heart" + object.id + "' class='" + heartClass + " fa-heart'></i>  <i id='flag" + object.id + "' class='fa-solid " + flagClass + "'></i></p></div></div>" ;
             
             document.getElementById("content").innerHTML = feedString;
             
