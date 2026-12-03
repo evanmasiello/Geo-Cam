@@ -143,14 +143,6 @@ if (session !== "") {
     showLoggedIn();
 } else {
     if (long === null && lat === null && hasVisited !== "") navigator.geolocation.getCurrentPosition(successInit, error);
-    
-    try {
-        getFollowedMe();
-        getFollowedLiked();  
-        getUsersBlockedMe();
-    } catch(e) {
-        
-    }
 }
 
 function hideWelcome() {
@@ -336,12 +328,19 @@ function checkSession(shouldUpdate) {
                         blockedUsers = [];
                     }
                     
-                    try {
-                        getFollowedMe();
-                        getFollowedLiked();  
-                        getUsersBlockedMe();
-                    } catch(e) {
-                        
+                    if (userObj.followingMe !== undefined && userObj.blockedMe !== undefined && userObj.followLiked !== undefined) {
+                        usersFollowingMe = userObj.followingMe || [];
+                        followLiked = userObj.followLiked || [];
+                        usersBlockedMe = userObj.blockedMe || [];
+                    } else {
+                        // Older server response: fall back to the separate endpoints.
+                        try {
+                            getFollowedMe();
+                            getFollowedLiked();  
+                            getUsersBlockedMe();
+                        } catch(e) {
+                            
+                        }
                     }
                     
                     uName = userObj.user;
@@ -459,13 +458,6 @@ function checkSession(shouldUpdate) {
     // console.log("about to do users");
     // console.log("about to do users");
     // console.log("about to do users");
-    try {
-        getFollowedMe();
-        getFollowedLiked();  
-        getUsersBlockedMe();
-    } catch(e) {
-        
-    }
 }
 
 function updateLoginInfo(name, postCountArg, likeCountArg, commentCountArg, emailIsVerified) {

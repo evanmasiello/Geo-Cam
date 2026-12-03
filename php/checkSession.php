@@ -40,6 +40,8 @@ if(isset($_POST["session"]) and file_exists("sessions.json")) {
                         $userFollowed = [];
                     }
                     
+                    $myFollowedIds = $userFollowed;
+                    
                     for ($b=0; $b < count($users); $b++) {
                         for ($c=0; $c < count($userBlocked); $c++) {
                             if ($users[$b]->id == $userBlocked[$c]) {
@@ -58,6 +60,36 @@ if(isset($_POST["session"]) and file_exists("sessions.json")) {
                             }
                         }
                     }
+                    
+                    // The three "me" lists used by the feed filters, computed in
+                    // the same pass so the client does not need three extra
+                    // requests on every session check.
+                    $followingMe = [];
+                    $blockedMe = [];
+                    $followLiked = [];
+                    
+                    for ($o=0; $o < count($users); $o++) {
+                        $otherFollowed = json_decode($users[$o]->followed ?? '[]');
+                        if (is_array($otherFollowed) && in_array($uID, $otherFollowed)) {
+                            array_push($followingMe, $users[$o]->id);
+                        }
+                        
+                        $otherBlocked = json_decode($users[$o]->blocked ?? '[]');
+                        if (is_array($otherBlocked) && in_array($uID, $otherBlocked)) {
+                            array_push($blockedMe, $users[$o]->id);
+                        }
+                        
+                        if (in_array($users[$o]->id, $myFollowedIds)) {
+                            $otherLikes = json_decode($users[$o]->likes ?? '[]');
+                            if (is_array($otherLikes)) {
+                                $followLiked = array_merge($followLiked, $otherLikes);
+                            }
+                        }
+                    }
+                    
+                    $userObj->followingMe = $followingMe;
+                    $userObj->blockedMe = $blockedMe;
+                    $userObj->followLiked = $followLiked;
                     
                     $userObj->blocked = json_encode($userBlocked);
                     $userObj->followed = json_encode($userFollowed);
